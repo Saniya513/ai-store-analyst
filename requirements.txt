@@ -1,0 +1,12 @@
+fastapi==0.168.5
+uvicorn[standard]==0.58.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.11
+pydantic-settings==2.16.4
+Faker==40.83.0
+sqlglot==30.41.0
+huggingface_hub==2.8.0
+plotly==7.3.0
+PyJWT==2.15.1
+pwdlib[argon2]==0.4.2
+pgvector==0.5.1
