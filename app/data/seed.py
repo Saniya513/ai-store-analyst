@@ -220,11 +220,17 @@ def main() -> None:
                         .format(sql.Literal(table), sql.Identifier(table)))
         cur.execute("ANALYZE")
         setup_readonly_role(cur, settings.readonly_database_url, settings.readonly_password)
-    # The app's own tables (users, chats, question log) and the two demo users.
+    # The app's own tables (users, chats, question log, documents) and the two demo users.
     from app.auth import ensure_demo_users
     from app.store import create_tables
     create_tables()
     ensure_demo_users()
+
+    # The policy documents, for document answers.
+    from app.rag.documents import reindex
+    from app.rag.embeddings import default_embedder
+    pieces = reindex(default_embedder())
+    print(f"{'doc_chunks':14} {pieces:>8,} pieces from the policy documents")
 
     for table in DATA_TABLES:
         print(f"{table:14} {len(data[table]):>8,} rows")

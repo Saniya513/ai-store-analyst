@@ -11,14 +11,17 @@ from app.agent.prompts import SCHEMA
 from app.auth import (admin_user, authenticate, create_token, current_user, login_limiter,
                       question_limiter)
 from app.store import Conversation, Message, User, session
+from app.rag.documents import reindex
+from app.rag.embeddings import default_embedder
 from app.tools.chart_tool import MAKE_CHART
+from app.tools.docs_tool import make_search_tool
 
 router = APIRouter(prefix="/api")
 
 
 def get_agent() -> Agent:
     """Builds the agent. Tests replace this with one that uses a pretend model."""
-    return Agent(default_model(), tools=[RUN_SQL, MAKE_CHART])
+    return Agent(default_model(), tools=[RUN_SQL, MAKE_CHART, make_search_tool(default_embedder())])
 
 
 # ---- login ---------------------------------------------------------------------
@@ -137,3 +140,9 @@ def question_log(limit: int = 100, admin: User = Depends(admin_user)) -> list[di
         return [{"id": m.id, "asked_at": m.created_at, "user": username, "question": m.question,
                  "answer": m.content, "sql": m.sql, "tools_used": m.tools_used, "errors": m.tool_errors,
                  "model": m.model, "duration_ms": m.duration_ms} for m, username in rows]
+
+
+@router.post("/admin/documents/reindex", tags=["admin"])
+def reindex_documents(admin: User = Depends(admin_user)) -> dict:
+    """Re-read the policy documents into the search index (after editing them)."""
+    return {"pieces": reindex(default_embedder())}

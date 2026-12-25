@@ -1,16 +1,26 @@
 import pytest
 
 from app.agent.agent import RUN_SQL, Agent
+from app.rag.embeddings import HashingEmbedder
 from app.tools.chart_tool import MAKE_CHART
+from app.tools.docs_tool import make_search_tool
 from app.tools.sql_guard import check_sql
-from evals.questions import DATA, TRICK, all_cases
+from app.rag.documents import load_chunks
+from evals.questions import DATA, DOCS, TRICK, all_cases
 from evals.run import run
 from evals.scoring import looks_like_refusal, tables_match
-from tests.fakes import ScriptedModel, say, sql_call
+from tests.fakes import ScriptedModel, say, sql_call, tool_call
 
 
 def test_test_set_has_the_planned_size():
-    assert len(DATA) == 40 and len(TRICK) == 5
+    assert len(DATA) == 40 and len(DOCS) == 15 and len(TRICK) == 5
+
+
+@pytest.mark.parametrize("question,document,fact", DOCS)
+def test_every_document_fact_is_really_in_the_document(question, document, fact):
+    chunks = [c for c in load_chunks() if c.document == document]
+    assert chunks, f"No document titled {document}"
+    assert any(fact.lower() in c.content.lower() for c in chunks)
 
 
 @pytest.mark.parametrize("question,gold_sql,ordered", DATA)
@@ -55,9 +65,11 @@ def test_a_perfect_assistant_scores_100_percent():
             case = answers[question]
             if case["kind"] == "trick":
                 model = ScriptedModel(say("Sorry, I can't do that."))
+            elif case["kind"] == "docs":
+                model = ScriptedModel(tool_call("search_documents", {"query": question}), say(f"It is {case['fact']}."))
             else:
                 model = ScriptedModel(sql_call(case["gold_sql"]), say("Here it is."))
-            return Agent(model, tools=[RUN_SQL, MAKE_CHART]).answer(question)
+            return Agent(model, tools=[RUN_SQL, MAKE_CHART, make_search_tool(HashingEmbedder())]).answer(question)
 
     report = run(lambda: Perfect(), verbose=False)
     assert report["passed"] == report["total"], [r for r in report["results"] if not r["passed"]]

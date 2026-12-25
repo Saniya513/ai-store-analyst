@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     hf_provider: str = "auto"  # let Hugging Face pick the fastest provider
     hf_model: str = "Qwen/Qwen2.5-72B-Instruct"
     hf_backup_model: str = "meta-llama/Llama-3.3-70B-Instruct"
+    # Turns text into vectors for document search. Without a token, a simple
+    # offline word-hashing method is used instead (fine for tests, weaker results).
+    hf_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 @lru_cache

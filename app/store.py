@@ -5,7 +5,7 @@ runs as cannot see them.
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, ForeignKey, String, Text, func
+from sqlalchemy import JSON, ForeignKey, String, Text, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
 
 from app.db import admin_engine
@@ -60,6 +60,10 @@ class Message(Base):
 
 
 def create_tables() -> None:
+    import app.rag.documents  # noqa: F401  (registers the doc_chunks table)
+
+    with admin_engine().begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(admin_engine())
 
 
