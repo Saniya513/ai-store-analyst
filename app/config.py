@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     readonly_database_url: str = "postgresql+psycopg://bank_reader:reader_pw@localhost:5432/bank"
     readonly_password: str = "reader_pw"
 
+    # Hugging Face: a free token from https://huggingface.co/settings/tokens
+    hf_token: str = ""
+    hf_provider: str = "auto"  # let Hugging Face pick the fastest provider
+    hf_model: str = "Qwen/Qwen2.5-72B-Instruct"
+    hf_backup_model: str = "meta-llama/Llama-3.3-70B-Instruct"
+
 
 @lru_cache
 def get_settings() -> Settings:
