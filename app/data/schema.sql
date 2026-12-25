@@ -57,6 +57,13 @@ CREATE TABLE loans (
     days_late   int NOT NULL DEFAULT 0
 );
 
+-- Turns 'Jane Doe' into 'J. D.' so the AI never shows full names.
+CREATE OR REPLACE FUNCTION mask_name(full_name text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT string_agg(left(part, 1) || '.', ' ')
+    FROM unnest(string_to_array(full_name, ' ')) AS part
+$$;
+
 CREATE INDEX ON customers (branch_id);
 CREATE INDEX ON accounts (customer_id);
 CREATE INDEX ON card_payments (account_id);
