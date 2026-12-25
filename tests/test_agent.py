@@ -11,7 +11,7 @@ def test_answers_from_a_sql_result():
     result = Agent(model).answer("How many branches are there?")
     assert result.answer == "Sample Bank has 12 branches."
     assert result.table == {"columns": ["n"], "rows": [[12]], "truncated": False}
-    assert result.sql == ["SELECT COUNT(*) AS n FROM branches LIMIT 1000"]
+    assert [" ".join(q.split()) for q in result.sql] == ["SELECT COUNT(*) AS n FROM branches LIMIT 1000"]
     # The model was shown the real rows before it answered.
     tool_msg = model.calls[1][-1]
     assert tool_msg["role"] == "tool" and json.loads(tool_msg["content"])["rows"] == [[12]]

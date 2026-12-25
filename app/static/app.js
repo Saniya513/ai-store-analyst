@@ -1,0 +1,140 @@
+// The Ask screen. Everything from the server is shown with textContent, never as HTML.
+const EXAMPLES = [
+  "Which branch had the most declined card payments last month?",
+  "Monthly online declines in 2026",
+  "Top 5 spending categories for Premium customers",
+  "What share of car loans are more than 30 days late?",
+];
+
+const $ = (id) => document.getElementById(id);
+let conversationId = null;
+
+function el(tag, props = {}, children = []) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function authHeaders() {
+  const token = localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...authHeaders(), ...(options.headers || {}) },
+  });
+  if (res.status === 401 && window.onUnauthorized) window.onUnauthorized();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
+
+function renderTable(table) {
+  const head = el("tr", {}, table.columns.map((c) => el("th", { textContent: c })));
+  const rows = table.rows.map((r) => el("tr", {}, r.map((v) => el("td", { textContent: v ?? "" }))));
+  return el("div", { className: "table-wrap" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]);
+}
+
+function addUser(text) {
+  $("welcome")?.remove();
+  $("messages").append(el("div", { className: "msg user" }, [el("p", { textContent: text })]));
+}
+
+function addAnswer(m) {
+  const box = el("div", { className: "bot" }, [el("p", { textContent: m.answer ?? m.content })]);
+  if (m.chart && window.Plotly) {
+    const chart = el("div", { className: "chart" });
+    box.append(chart);
+    const layout = { ...m.chart.layout, margin: { t: 40, r: 10, b: 60, l: 60 },
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { color: getComputedStyle(document.body).color } };
+    requestAnimationFrame(() => Plotly.newPlot(chart, m.chart.data, layout, { responsive: true, displayModeBar: false }));
+  }
+  for (const s of m.sources || []) {
+    box.append(el("div", { className: "source" }, [
+      el("strong", { textContent: `${s.document} — ${s.section}` }), el("br"), document.createTextNode(s.quote || ""),
+    ]));
+  }
+  if (m.sql && m.sql.length) {
+    box.append(el("details", { className: "extra" }, [
+      el("summary", { textContent: "Show SQL" }),
+      ...m.sql.map((q) => el("pre", { className: "sql", textContent: q })),
+    ]));
+  }
+  if (m.table && m.table.rows.length) {
+    box.append(el("details", { className: "extra" }, [el("summary", { textContent: `Show data (${m.table.rows.length} rows)` }), renderTable(m.table)]));
+  }
+  if (m.model) box.append(el("p", { className: "meta", textContent: `Answered by ${m.model}${m.duration_ms ? ` in ${(m.duration_ms / 1000).toFixed(1)} s` : ""}` }));
+  $("messages").append(el("div", { className: "msg" }, [box]));
+  box.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+async function ask(question) {
+  addUser(question);
+  const waiting = el("div", { className: "msg" }, [el("div", { className: "bot" }, [el("p", { className: "meta", textContent: "Thinking…" })])]);
+  $("messages").append(waiting);
+  try {
+    const data = await api("/api/ask", { method: "POST", body: JSON.stringify({ question, conversation_id: conversationId }) });
+    waiting.remove();
+    const isNew = conversationId === null;
+    conversationId = data.conversation_id;
+    addAnswer(data);
+    if (isNew) loadChats();
+  } catch (err) {
+    waiting.remove();
+    $("messages").append(el("div", { className: "msg" }, [el("div", { className: "bot" }, [el("p", { className: "error", textContent: err.message })])]));
+  }
+}
+
+async function loadChats() {
+  try {
+    const chats = await api("/api/conversations");
+    $("chats").replaceChildren(...chats.map((c) => {
+      const b = el("button", { type: "button", textContent: c.title, title: c.title });
+      if (c.id === conversationId) b.setAttribute("aria-current", "true");
+      b.onclick = () => openChat(c.id);
+      return el("li", {}, [b]);
+    }));
+  } catch { /* not signed in yet */ }
+}
+
+async function openChat(id) {
+  const convo = await api(`/api/conversations/${id}`);
+  conversationId = convo.id;
+  $("messages").replaceChildren();
+  for (const m of convo.messages) m.role === "user" ? addUser(m.content) : addAnswer(m);
+  loadChats();
+}
+
+function newChat() {
+  conversationId = null;
+  const welcome = el("div", { id: "welcome" }, [
+    el("h2", { textContent: "Ask about Sample Bank's data" }),
+    el("p", { textContent: "Plain English is fine. You'll get the answer, a chart, and the SQL that was run." }),
+    el("div", { id: "examples" }, EXAMPLES.map((q) => {
+      const b = el("button", { type: "button", textContent: q });
+      b.onclick = () => ask(q);
+      return b;
+    })),
+  ]);
+  $("messages").replaceChildren(welcome);
+  loadChats();
+}
+
+function start() {
+  $("ask-form").onsubmit = (e) => {
+    e.preventDefault();
+    const q = $("question").value.trim();
+    if (!q) return;
+    $("question").value = "";
+    ask(q);
+  };
+  $("new-chat").onclick = newChat;
+  api("/api/schema").then((s) => { $("schema-text").textContent = s.tables; }).catch(() => {});
+  newChat();
+}
+
+window.startApp = start;
+if (!window.waitForLogin) start();

@@ -51,7 +51,7 @@ def check_sql(query: str) -> str:
     _check_functions(tree)
     tree = _mask_names(tree)
     tree = _limit_rows(tree)
-    return tree.sql(dialect="postgres")
+    return tree.sql(dialect="postgres", pretty=True)
 
 
 def _check_tables(tree: exp.Expression) -> None:

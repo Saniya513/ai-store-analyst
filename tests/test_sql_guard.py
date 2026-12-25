@@ -62,9 +62,11 @@ def test_allows_joins_ctes_and_unions():
 
 
 def test_adds_a_row_limit():
-    assert check_sql("SELECT * FROM accounts").endswith(f"LIMIT {MAX_ROWS}")
-    assert check_sql("SELECT * FROM accounts LIMIT 99999").endswith(f"LIMIT {MAX_ROWS}")
-    assert check_sql("SELECT * FROM accounts LIMIT 5").endswith("LIMIT 5")
+    def last_line(q):
+        return check_sql(q).splitlines()[-1].strip()
+    assert last_line("SELECT * FROM accounts") == f"LIMIT {MAX_ROWS}"
+    assert last_line("SELECT * FROM accounts LIMIT 99999") == f"LIMIT {MAX_ROWS}"
+    assert last_line("SELECT * FROM accounts LIMIT 5") == "LIMIT 5"
 
 
 def test_full_names_are_masked():

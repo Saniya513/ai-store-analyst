@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Bank Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <aside id="sidebar">
+    <h1>AI Bank Assistant</h1>
+    <p class="note">All data belongs to Sample Bank, a made-up bank.</p>
+    <button id="new-chat" type="button">+ New chat</button>
+    <h2>Past chats</h2>
+    <ul id="chats"></ul>
+    <details id="schema">
+      <summary>What can I ask?</summary>
+      <pre id="schema-text"></pre>
+    </details>
+  </aside>
+
+  <main>
+    <section id="messages" aria-live="polite">
+      <div id="welcome">
+        <h2>Ask about Sample Bank's data</h2>
+        <p>Plain English is fine. You'll get the answer, a chart, and the SQL that was run.</p>
+        <div id="examples"></div>
+      </div>
+    </section>
+
+    <form id="ask-form">
+      <input id="question" name="question" maxlength="500" autocomplete="off"
+             placeholder="e.g. Which branch had the most declined card payments last month?" required>
+      <button type="submit">Ask</button>
+    </form>
+  </main>
+</body>
+</html>
