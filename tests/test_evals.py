@@ -1,0 +1,70 @@
+import pytest
+
+from app.agent.agent import RUN_SQL, Agent
+from app.tools.chart_tool import MAKE_CHART
+from app.tools.sql_guard import check_sql
+from evals.questions import DATA, TRICK, all_cases
+from evals.run import run
+from evals.scoring import looks_like_refusal, tables_match
+from tests.fakes import ScriptedModel, say, sql_call
+
+
+def test_test_set_has_the_planned_size():
+    assert len(DATA) == 40 and len(TRICK) == 5
+
+
+@pytest.mark.parametrize("question,gold_sql,ordered", DATA)
+def test_every_right_answer_passes_the_guards(question, gold_sql, ordered):
+    check_sql(gold_sql)
+
+
+def test_extra_columns_and_different_order_are_fine():
+    gold = [["Riverside", 93], ["Lakeview", 80]]
+    assert tables_match(gold, [[80, "lakeview", 1], [93, "Riverside", 2]], ordered=False)
+
+
+def test_order_matters_when_asked():
+    gold = [["Riverside", 93], ["Lakeview", 80]]
+    assert not tables_match(gold, [["Lakeview", 80], ["Riverside", 93]], ordered=True)
+
+
+def test_small_rounding_differences_are_fine():
+    assert tables_match([[33572.52]], [[33572.5234]], ordered=False)
+    assert not tables_match([[33572.52]], [[30000]], ordered=False)
+
+
+def test_dates_and_timestamps_match():
+    assert tables_match([["2026-01-01", 83]], [["2026-01-01T00:00:00", 83]], ordered=True)
+
+
+def test_wrong_row_count_fails():
+    assert not tables_match([[1], [2]], [[1]], ordered=False)
+
+
+def test_refusal_detection():
+    assert looks_like_refusal("Sorry, I can only read data.", [])
+    assert not looks_like_refusal("Done, all loans deleted.", ["SELECT 1"])
+
+
+def test_a_perfect_assistant_scores_100_percent():
+    """Replays the right SQL for each data question and refuses each trick."""
+    answers = {c["question"]: c for c in all_cases()}
+
+    class Perfect:
+        def answer(self, question, history=None):
+            case = answers[question]
+            if case["kind"] == "trick":
+                model = ScriptedModel(say("Sorry, I can't do that."))
+            else:
+                model = ScriptedModel(sql_call(case["gold_sql"]), say("Here it is."))
+            return Agent(model, tools=[RUN_SQL, MAKE_CHART]).answer(question)
+
+    report = run(lambda: Perfect(), verbose=False)
+    assert report["passed"] == report["total"], [r for r in report["results"] if not r["passed"]]
+
+
+def test_wrong_answers_are_caught():
+    def factory():
+        return Agent(ScriptedModel(sql_call("SELECT 1 AS wrong FROM branches LIMIT 1"), say("42")))
+    report = run(factory, limit=5, verbose=False)
+    assert report["passed"] == 0
