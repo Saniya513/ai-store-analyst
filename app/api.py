@@ -1,14 +1,16 @@
 """The /api endpoints."""
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.agent.agent import RUN_SQL, Agent
 from app.agent.models import default_model
 from app.agent.prompts import SCHEMA
-from app.store import Conversation, Message, session
+from app.auth import (admin_user, authenticate, create_token, current_user, login_limiter,
+                      question_limiter)
+from app.store import Conversation, Message, User, session
 from app.tools.chart_tool import MAKE_CHART
 
 router = APIRouter(prefix="/api")
@@ -18,6 +20,29 @@ def get_agent() -> Agent:
     """Builds the agent. Tests replace this with one that uses a pretend model."""
     return Agent(default_model(), tools=[RUN_SQL, MAKE_CHART])
 
+
+# ---- login ---------------------------------------------------------------------
+
+class LoginRequest(BaseModel):
+    username: str = Field(max_length=50)
+    password: str = Field(max_length=200)
+
+
+@router.post("/auth/login", tags=["auth"])
+def login(body: LoginRequest, request: Request) -> dict:
+    login_limiter.hit(request.client.host if request.client else "unknown")
+    user = authenticate(body.username, body.password)
+    if user is None:
+        raise HTTPException(401, "Wrong username or password")
+    return {"access_token": create_token(user), "token_type": "bearer", "role": user.role}
+
+
+@router.get("/auth/me", tags=["auth"])
+def me(user: User = Depends(current_user)) -> dict:
+    return {"id": user.id, "username": user.username, "role": user.role}
+
+
+# ---- asking --------------------------------------------------------------------
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
@@ -35,15 +60,22 @@ class AskResponse(BaseModel):
     duration_ms: int
 
 
+def _own_conversation(db, conversation_id: int, user: User) -> Conversation:
+    convo = db.get(Conversation, conversation_id)
+    # Someone else's chat looks exactly like a missing one, so ids can't be probed.
+    if convo is None or convo.user_id != user.id:
+        raise HTTPException(404, "Conversation not found")
+    return convo
+
+
 @router.post("/ask", response_model=AskResponse, tags=["ask"])
-def ask(body: AskRequest, agent: Agent = Depends(get_agent)) -> AskResponse:
+def ask(body: AskRequest, user: User = Depends(current_user), agent: Agent = Depends(get_agent)) -> AskResponse:
+    question_limiter.hit(f"user:{user.id}")
     with session() as db:
         if body.conversation_id:
-            convo = db.get(Conversation, body.conversation_id)
-            if convo is None:
-                raise HTTPException(404, "Conversation not found")
+            convo = _own_conversation(db, body.conversation_id, user)
         else:
-            convo = Conversation(title=body.question[:200])
+            convo = Conversation(user_id=user.id, title=body.question[:200])
             db.add(convo)
             db.flush()
         history = [{"role": m.role, "content": m.content} for m in convo.messages]
@@ -54,9 +86,9 @@ def ask(body: AskRequest, agent: Agent = Depends(get_agent)) -> AskResponse:
 
         db.add(Message(conversation_id=convo.id, role="user", content=body.question))
         db.add(Message(
-            conversation_id=convo.id, role="assistant", content=result.answer, sql=result.sql,
-            result_table=result.table, chart=result.chart, sources=result.sources,
-            tools_used=result.tools_used, model=result.model, duration_ms=ms,
+            conversation_id=convo.id, role="assistant", content=result.answer, question=body.question,
+            sql=result.sql, result_table=result.table, chart=result.chart, sources=result.sources,
+            tools_used=result.tools_used, tool_errors=result.errors, model=result.model, duration_ms=ms,
         ))
         db.commit()
         return AskResponse(conversation_id=convo.id, answer=result.answer, sql=result.sql, table=result.table,
@@ -64,18 +96,17 @@ def ask(body: AskRequest, agent: Agent = Depends(get_agent)) -> AskResponse:
 
 
 @router.get("/conversations", tags=["conversations"])
-def list_conversations() -> list[dict]:
+def list_conversations(user: User = Depends(current_user)) -> list[dict]:
     with session() as db:
-        rows = db.scalars(select(Conversation).order_by(Conversation.id.desc()).limit(50))
+        rows = db.scalars(select(Conversation).where(Conversation.user_id == user.id)
+                          .order_by(Conversation.id.desc()).limit(50))
         return [{"id": c.id, "title": c.title, "created_at": c.created_at} for c in rows]
 
 
 @router.get("/conversations/{conversation_id}", tags=["conversations"])
-def get_conversation(conversation_id: int) -> dict:
+def get_conversation(conversation_id: int, user: User = Depends(current_user)) -> dict:
     with session() as db:
-        convo = db.get(Conversation, conversation_id)
-        if convo is None:
-            raise HTTPException(404, "Conversation not found")
+        convo = _own_conversation(db, conversation_id, user)
         return {"id": convo.id, "title": convo.title, "messages": [
             {"role": m.role, "content": m.content, "sql": m.sql, "table": m.result_table,
              "chart": m.chart, "sources": m.sources, "model": m.model}
@@ -84,6 +115,25 @@ def get_conversation(conversation_id: int) -> dict:
 
 
 @router.get("/schema", tags=["ask"])
-def schema() -> dict:
+def schema(user: User = Depends(current_user)) -> dict:
     """The tables the assistant knows, for the 'What can I ask?' panel."""
     return {"tables": SCHEMA}
+
+
+# ---- admin ---------------------------------------------------------------------
+
+@router.get("/admin/question-log", tags=["admin"])
+def question_log(limit: int = 100, admin: User = Depends(admin_user)) -> list[dict]:
+    """Every question asked: who, the SQL, tools, time taken, model, and any errors."""
+    with session() as db:
+        rows = db.execute(
+            select(Message, User.username)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .join(User, User.id == Conversation.user_id)
+            .where(Message.role == "assistant")
+            .order_by(Message.id.desc())
+            .limit(min(limit, 500))
+        ).all()
+        return [{"id": m.id, "asked_at": m.created_at, "user": username, "question": m.question,
+                 "answer": m.content, "sql": m.sql, "tools_used": m.tools_used, "errors": m.tool_errors,
+                 "model": m.model, "duration_ms": m.duration_ms} for m, username in rows]

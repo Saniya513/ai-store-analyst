@@ -198,6 +198,12 @@ def main() -> None:
                         .format(sql.Literal(table), sql.Identifier(table)))
         cur.execute("ANALYZE")
         setup_readonly_role(cur, settings.readonly_database_url, settings.readonly_password)
+    # The app's own tables (users, chats, question log) and the two demo users.
+    from app.auth import ensure_demo_users
+    from app.store import create_tables
+    create_tables()
+    ensure_demo_users()
+
     for table in BANK_TABLES:
         print(f"{table:14} {len(data[table]):>8,} rows")
 

@@ -56,6 +56,7 @@ class AgentAnswer:
     tools_used: list[str]
     steps: int
     model: str
+    errors: list[str] = field(default_factory=list)
 
 
 # ---- the run_sql tool ---------------------------------------------------------
@@ -134,6 +135,7 @@ class Agent:
         return AgentAnswer(
             answer=reply_text.strip(), sql=state.sql, table=table, chart=state.chart,
             sources=state.sources, tools_used=state.tools_used, steps=steps, model=model_name,
+            errors=state.errors,
         )
 
     def _run_tool(self, name: str, arguments: str, state: AgentState) -> str:

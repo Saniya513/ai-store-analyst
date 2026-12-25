@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Question log</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    body { display: block; height: auto; padding: 24px max(16px, 4vw); }
+    table { width: 100%; font-size: 13px; } td { white-space: normal; vertical-align: top; }
+    td pre { white-space: pre-wrap; margin: 0; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <p><a href="/">← Back to chat</a></p>
+  <h1>Question log</h1>
+  <p class="note">Every question asked, newest first: who asked, the SQL it ran, the time it took and which model answered.</p>
+  <p id="status" class="error"></p>
+  <div class="table-wrap" style="max-height:none">
+    <table>
+      <thead><tr><th>When</th><th>User</th><th>Question</th><th>SQL</th><th>Errors</th><th>Model</th><th>Time</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <script>
+  {
+    const cell = (text) => { const td = document.createElement("td"); td.textContent = text ?? ""; return td; };
+    fetch("/api/admin/question-log", { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(res.status === 403 ? "Admins only." : "Please sign in on the chat page first.");
+        return res.json();
+      })
+      .then((rows) => {
+        document.getElementById("rows").replaceChildren(...rows.map((r) => {
+          const tr = document.createElement("tr");
+          const sql = document.createElement("td");
+          const pre = document.createElement("pre");
+          pre.textContent = (r.sql || []).join("\n\n");
+          sql.append(pre);
+          tr.append(cell(new Date(r.asked_at).toLocaleString()), cell(r.user), cell(r.question), sql,
+            cell((r.errors || []).join("; ")), cell(r.model), cell(r.duration_ms != null ? `${(r.duration_ms / 1000).toFixed(1)} s` : ""));
+          return tr;
+        }));
+      })
+      .catch((e) => { document.getElementById("status").textContent = e.message; });
+  }
+  </script>
+</body>
+</html>

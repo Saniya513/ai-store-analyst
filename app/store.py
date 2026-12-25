@@ -19,11 +19,21 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20), default="user")  # "user" or "admin"
+    created_at: Mapped[datetime] = mapped_column(default=_now, server_default=func.now())
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(default=_now, server_default=func.now())
     messages: Mapped[list["Message"]] = relationship(order_by="Message.id", cascade="all, delete-orphan")
@@ -36,7 +46,9 @@ class Message(Base):
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(20))  # "user" or "assistant"
     content: Mapped[str] = mapped_column(Text)
-    # Filled in for assistant messages only:
+    # Filled in for assistant messages only, so each one is also a row of the question log:
+    question: Mapped[str | None] = mapped_column(Text)
+    tool_errors: Mapped[list | None] = mapped_column(JSON)
     sql: Mapped[list | None] = mapped_column(JSON)
     result_table: Mapped[dict | None] = mapped_column(JSON)
     chart: Mapped[dict | None] = mapped_column(JSON)

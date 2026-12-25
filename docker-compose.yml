@@ -1,9 +1,11 @@
+# Start everything with:  docker compose up --build
+# Then open http://localhost:8000
 services:
   db:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: bank
     ports:
       - "5432:5432"
@@ -13,6 +15,21 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/bank
+      READONLY_DATABASE_URL: postgresql+psycopg://bank_reader:${READONLY_PASSWORD:-reader_pw}@db:5432/bank
+      READONLY_PASSWORD: ${READONLY_PASSWORD:-reader_pw}
+    ports:
+      - "8000:8000"
 
 volumes:
   pgdata:

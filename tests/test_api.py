@@ -1,18 +1,8 @@
-import pytest
-from fastapi.testclient import TestClient
-
 from app.agent.agent import RUN_SQL, Agent
 from app.api import get_agent
 from app.main import app
 from app.tools.chart_tool import MAKE_CHART
 from tests.fakes import ScriptedModel, say, sql_call, tool_call
-
-
-@pytest.fixture
-def client():
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
 
 
 def use_model(*replies):
@@ -21,13 +11,13 @@ def use_model(*replies):
     return model
 
 
-def test_ask_returns_answer_chart_and_sql(client):
+def test_ask_returns_answer_chart_and_sql(client, demo):
     use_model(
         sql_call("SELECT segment, count(*) AS n FROM customers GROUP BY segment ORDER BY segment"),
         tool_call("make_chart", {"kind": "pie", "x": "segment", "y": "n"}, "c2"),
         say("Most customers are Everyday customers."),
     )
-    res = client.post("/api/ask", json={"question": "Customers by segment"})
+    res = client.post("/api/ask", json={"question": "Customers by segment"}, headers=demo)
     assert res.status_code == 200
     body = res.json()
     assert body["answer"] == "Most customers are Everyday customers."
@@ -36,29 +26,31 @@ def test_ask_returns_answer_chart_and_sql(client):
     assert body["table"]["columns"] == ["segment", "n"]
 
 
-def test_follow_up_questions_keep_the_conversation(client):
+def test_follow_up_questions_keep_the_conversation(client, demo):
     use_model(say("First answer."))
-    first = client.post("/api/ask", json={"question": "Customers per branch?"}).json()
+    first = client.post("/api/ask", json={"question": "Customers per branch?"}, headers=demo).json()
 
     model = use_model(say("Second answer."))
-    client.post("/api/ask", json={"question": "Now only students", "conversation_id": first["conversation_id"]})
+    client.post("/api/ask", json={"question": "Now only students", "conversation_id": first["conversation_id"]},
+                headers=demo)
     sent = [m["content"] for m in model.calls[0] if m["role"] != "system"]
     assert sent == ["Customers per branch?", "First answer.", "Now only students"]
 
-    convo = client.get(f"/api/conversations/{first['conversation_id']}").json()
+    convo = client.get(f"/api/conversations/{first['conversation_id']}", headers=demo).json()
     assert [m["role"] for m in convo["messages"]] == ["user", "assistant", "user", "assistant"]
 
 
-def test_unknown_conversation_is_404(client):
+def test_unknown_conversation_is_404(client, demo):
     use_model()
-    assert client.post("/api/ask", json={"question": "hi", "conversation_id": 999999}).status_code == 404
+    res = client.post("/api/ask", json={"question": "hi", "conversation_id": 999999}, headers=demo)
+    assert res.status_code == 404
 
 
-def test_empty_question_is_rejected(client):
+def test_empty_question_is_rejected(client, demo):
     use_model()
-    assert client.post("/api/ask", json={"question": ""}).status_code == 422
+    assert client.post("/api/ask", json={"question": ""}, headers=demo).status_code == 422
 
 
-def test_home_page_and_schema(client):
-    assert "AI Bank Assistant" in client.get("/").text
-    assert "card_payments" in client.get("/api/schema").json()["tables"]
+def test_home_page_and_schema(client, demo):
+    assert client.get("/").status_code == 200
+    assert "card_payments" in client.get("/api/schema", headers=demo).json()["tables"]

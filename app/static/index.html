@@ -6,15 +6,29 @@
   <title>AI Bank Assistant</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="/static/login.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  <div id="login-screen" hidden>
+    <form id="login-form">
+      <h1>AI Bank Assistant</h1>
+      <p class="note">Sign in with a demo user. All data is made up.</p>
+      <label>Username <input id="username" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </div>
   <aside id="sidebar">
     <h1>AI Bank Assistant</h1>
     <p class="note">All data belongs to Sample Bank, a made-up bank.</p>
     <button id="new-chat" type="button">+ New chat</button>
+    <p class="note" id="who"></p>
     <h2>Past chats</h2>
     <ul id="chats"></ul>
+    <p><a id="admin-link" href="/admin" hidden>Question log (admin)</a></p>
+    <button id="sign-out" type="button" class="link">Sign out</button>
     <details id="schema">
       <summary>What can I ask?</summary>
       <pre id="schema-text"></pre>

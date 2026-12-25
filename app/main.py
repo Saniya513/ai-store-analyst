@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import router
 from app.db import database_ok
+from app.auth import ensure_demo_users
 from app.store import create_tables
 
 STATIC = Path(__file__).parent / "static"
@@ -15,6 +16,7 @@ STATIC = Path(__file__).parent / "static"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     create_tables()
+    ensure_demo_users()
     yield
 
 
@@ -31,6 +33,11 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/", include_in_schema=False)
 def home() -> FileResponse:
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page() -> FileResponse:
+    return FileResponse(STATIC / "admin.html")
 
 
 @app.get("/health", tags=["health"])

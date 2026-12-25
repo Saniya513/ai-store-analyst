@@ -14,6 +14,17 @@ class Settings(BaseSettings):
     readonly_database_url: str = "postgresql+psycopg://bank_reader:reader_pw@localhost:5432/bank"
     readonly_password: str = "reader_pw"
 
+    # Login. Set JWT_SECRET to a long random value; if it is empty a random one is made
+    # at start-up, which signs everyone out whenever the app restarts.
+    jwt_secret: str = ""
+    token_minutes: int = 120
+    demo_password: str = "demo1234"
+    admin_password: str = "admin1234"
+
+    # Limits
+    questions_per_minute: int = 20
+    logins_per_minute: int = 5
+
     # Hugging Face: a free token from https://huggingface.co/settings/tokens
     hf_token: str = ""
     hf_provider: str = "auto"  # let Hugging Face pick the fastest provider
