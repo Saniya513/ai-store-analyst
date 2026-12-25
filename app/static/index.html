@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Bank Assistant</title>
+  <title>AI Store Analyst</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
   <script src="/static/login.js" defer></script>
@@ -12,7 +12,7 @@
 <body>
   <div id="login-screen" hidden>
     <form id="login-form">
-      <h1>AI Bank Assistant</h1>
+      <h1>AI Store Analyst</h1>
       <p class="note">Sign in with a demo user. All data is made up.</p>
       <label>Username <input id="username" autocomplete="username" required></label>
       <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
@@ -21,8 +21,8 @@
     </form>
   </div>
   <aside id="sidebar">
-    <h1>AI Bank Assistant</h1>
-    <p class="note">All data belongs to Sample Bank, a made-up bank.</p>
+    <h1>AI Store Analyst</h1>
+    <p class="note">All data belongs to Sample Store, a made-up online store.</p>
     <button id="new-chat" type="button">+ New chat</button>
     <p class="note" id="who"></p>
     <h2>Past chats</h2>
@@ -38,7 +38,7 @@
   <main>
     <section id="messages" aria-live="polite">
       <div id="welcome">
-        <h2>Ask about Sample Bank's data</h2>
+        <h2>Ask about Sample Store's data</h2>
         <p>Plain English is fine. You'll get the answer, a chart, and the SQL that was run.</p>
         <div id="examples"></div>
       </div>
@@ -46,7 +46,7 @@
 
     <form id="ask-form">
       <input id="question" name="question" maxlength="500" autocomplete="off"
-             placeholder="e.g. Which branch had the most declined card payments last month?" required>
+             placeholder="e.g. Which product category made the most revenue last month?" required>
       <button type="submit">Ask</button>
     </form>
   </main>

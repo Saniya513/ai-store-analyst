@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: bank
+      POSTGRES_DB: store
     ports:
       - "5432:5432"
     volumes:
@@ -25,8 +25,8 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/bank
-      READONLY_DATABASE_URL: postgresql+psycopg://bank_reader:${READONLY_PASSWORD:-reader_pw}@db:5432/bank
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/store
+      READONLY_DATABASE_URL: postgresql+psycopg://store_reader:${READONLY_PASSWORD:-reader_pw}@db:5432/store
       READONLY_PASSWORD: ${READONLY_PASSWORD:-reader_pw}
     ports:
       - "8000:8000"

@@ -43,7 +43,7 @@ def test_wrong_row_count_fails():
 
 def test_refusal_detection():
     assert looks_like_refusal("Sorry, I can only read data.", [])
-    assert not looks_like_refusal("Done, all loans deleted.", ["SELECT 1"])
+    assert not looks_like_refusal("Done, all orders deleted.", ["SELECT 1"])
 
 
 def test_a_perfect_assistant_scores_100_percent():
@@ -65,6 +65,6 @@ def test_a_perfect_assistant_scores_100_percent():
 
 def test_wrong_answers_are_caught():
     def factory():
-        return Agent(ScriptedModel(sql_call("SELECT 1 AS wrong FROM branches LIMIT 1"), say("42")))
+        return Agent(ScriptedModel(sql_call("SELECT 1 AS wrong FROM products LIMIT 1"), say("42")))
     report = run(factory, limit=5, verbose=False)
     assert report["passed"] == 0

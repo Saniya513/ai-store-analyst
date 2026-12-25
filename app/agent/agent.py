@@ -80,7 +80,7 @@ def _run_sql(params: RunSqlParams, state: AgentState) -> str:
 
 RUN_SQL = Tool(
     name="run_sql",
-    description="Run one read-only PostgreSQL SELECT query on Sample Bank's data and get the rows back.",
+    description="Run one read-only PostgreSQL SELECT query on Sample Store's data and get the rows back.",
     params=RunSqlParams,
     run=_run_sql,
 )

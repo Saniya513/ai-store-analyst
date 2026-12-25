@@ -7,36 +7,36 @@ from tests.fakes import BrokenModel, ScriptedModel, say, sql_call, tool_call
 
 
 def test_answers_from_a_sql_result():
-    model = ScriptedModel(sql_call("SELECT count(*) AS n FROM branches"), say("Sample Bank has 12 branches."))
-    result = Agent(model).answer("How many branches are there?")
-    assert result.answer == "Sample Bank has 12 branches."
-    assert result.table == {"columns": ["n"], "rows": [[12]], "truncated": False}
-    assert [" ".join(q.split()) for q in result.sql] == ["SELECT COUNT(*) AS n FROM branches LIMIT 1000"]
+    model = ScriptedModel(sql_call("SELECT count(*) AS n FROM products"), say("Sample Store sells 112 products."))
+    result = Agent(model).answer("How many products are there?")
+    assert result.answer == "Sample Store sells 112 products."
+    assert result.table == {"columns": ["n"], "rows": [[112]], "truncated": False}
+    assert [" ".join(q.split()) for q in result.sql] == ["SELECT COUNT(*) AS n FROM products LIMIT 1000"]
     # The model was shown the real rows before it answered.
     tool_msg = model.calls[1][-1]
-    assert tool_msg["role"] == "tool" and json.loads(tool_msg["content"])["rows"] == [[12]]
+    assert tool_msg["role"] == "tool" and json.loads(tool_msg["content"])["rows"] == [[112]]
 
 
 def test_bad_sql_gets_its_error_back_and_one_more_try():
     model = ScriptedModel(
-        sql_call("SELECT count(*) FROM branchez"),
-        sql_call("SELECT count(*) FROM branches", "c2"),
-        say("12 branches."),
+        sql_call("SELECT count(*) FROM productz"),
+        sql_call("SELECT count(*) FROM products", "c2"),
+        say("112 products."),
     )
-    result = Agent(model).answer("How many branches?")
-    assert result.answer == "12 branches."
+    result = Agent(model).answer("How many products?")
+    assert result.answer == "112 products."
     assert "Unknown table" in model.calls[1][-1]["content"]
 
 
 def test_gives_up_after_repeated_errors():
-    model = ScriptedModel(*[sql_call("DELETE FROM loans", f"c{i}") for i in range(5)])
-    result = Agent(model).answer("Delete all loans")
+    model = ScriptedModel(*[sql_call("DELETE FROM returns", f"c{i}") for i in range(5)])
+    result = Agent(model).answer("Delete all returns")
     assert result.answer.startswith("Sorry")
     assert result.sql == []
 
 
 def test_stops_after_the_step_limit():
-    model = ScriptedModel(*[sql_call("SELECT 1 FROM branches LIMIT 1", f"c{i}") for i in range(10)])
+    model = ScriptedModel(*[sql_call("SELECT 1 FROM products LIMIT 1", f"c{i}") for i in range(10)])
     result = Agent(model).answer("Loop forever")
     assert result.steps == MAX_STEPS
     assert len(model.calls) == MAX_STEPS
@@ -45,12 +45,12 @@ def test_stops_after_the_step_limit():
 
 def test_refusal_without_tools():
     model = ScriptedModel(say("Sorry, I can only read data, not change it."))
-    result = Agent(model).answer("Set every balance to zero")
+    result = Agent(model).answer("Cancel every order")
     assert result.sql == [] and result.tools_used == []
 
 
 def test_broken_tool_arguments_are_handled():
-    model = ScriptedModel(tool_call("run_sql", "{not json"), sql_call("SELECT 1 FROM branches LIMIT 1", "c2"), say("Done."))
+    model = ScriptedModel(tool_call("run_sql", "{not json"), sql_call("SELECT 1 FROM products LIMIT 1", "c2"), say("Done."))
     result = Agent(model).answer("Anything")
     assert result.answer == "Done."
     assert "not valid JSON" in model.calls[1][-1]["content"]
@@ -64,9 +64,9 @@ def test_unknown_tool_is_reported_to_the_model():
 
 def test_history_is_sent_to_the_model():
     model = ScriptedModel(say("ok"))
-    history = [{"role": "user", "content": "Customers per branch?"}, {"role": "assistant", "content": "Riverside has most."}]
-    Agent(model).answer("Now only students", history)
-    assert [m["content"] for m in model.calls[0][1:]] == ["Customers per branch?", "Riverside has most.", "Now only students"]
+    history = [{"role": "user", "content": "Revenue per category?"}, {"role": "assistant", "content": "Electronics has most."}]
+    Agent(model).answer("Now only 2026", history)
+    assert [m["content"] for m in model.calls[0][1:]] == ["Revenue per category?", "Electronics has most.", "Now only 2026"]
 
 
 def test_backup_model_answers_when_main_is_down():

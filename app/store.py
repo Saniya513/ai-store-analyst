@@ -1,6 +1,6 @@
 """The app's own tables: chats and the log of every question.
 
-These are separate from Sample Bank's data, and the read-only user the AI's SQL
+These are separate from Sample Store's data, and the read-only user the AI's SQL
 runs as cannot see them.
 """
 from datetime import datetime, timezone

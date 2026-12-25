@@ -1,9 +1,9 @@
 // The Ask screen. Everything from the server is shown with textContent, never as HTML.
 const EXAMPLES = [
-  "Which branch had the most declined card payments last month?",
-  "Monthly online declines in 2026",
-  "Top 5 spending categories for Premium customers",
-  "What share of car loans are more than 30 days late?",
+  "Which product category made the most revenue last month?",
+  "Daily orders in November 2026",
+  "Which products are returned most often, and why?",
+  "Share of orders placed in the mobile app, by month",
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -111,7 +111,7 @@ async function openChat(id) {
 function newChat() {
   conversationId = null;
   const welcome = el("div", { id: "welcome" }, [
-    el("h2", { textContent: "Ask about Sample Bank's data" }),
+    el("h2", { textContent: "Ask about Sample Store's data" }),
     el("p", { textContent: "Plain English is fine. You'll get the answer, a chart, and the SQL that was run." }),
     el("div", { id: "examples" }, EXAMPLES.map((q) => {
       const b = el("button", { type: "button", textContent: q });

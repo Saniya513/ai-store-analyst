@@ -1,38 +1,42 @@
-"""What the model is told before every question."""
+"""What the model is told before every question.
+
+Everything about the topic (the store) lives in this file and app/data/, so the
+assistant can be pointed at different data by changing only those.
+"""
 
 SCHEMA = """\
-branches(id, name, city, province, opened_on)
-customers(id, full_name, branch_id -> branches.id, birth_year, joined_on, segment)
-    segment is 'Student', 'Everyday' or 'Premium'
-accounts(id, customer_id -> customers.id, type, opened_on, balance, status)
-    type is 'Chequing' or 'Savings'; status is 'Active', 'Frozen' or 'Closed'
-merchants(id, name, category, city)
-    category is one of 'Groceries', 'Restaurants', 'Gas', 'Travel', 'Electronics',
-    'Clothing', 'Pharmacy', 'Entertainment'
-card_payments(id, account_id -> accounts.id, merchant_id -> merchants.id, amount,
-              paid_at, channel, status, decline_reason)
-    channel is 'In store' or 'Online'; status is 'Approved' or 'Declined'
-    decline_reason is set only when declined: 'Insufficient funds', 'Suspected fraud',
-    'Card expired', 'Limit exceeded', 'Wrong PIN' or 'Account frozen'
-loans(id, customer_id -> customers.id, type, principal, rate, start_on, status, days_late)
-    type is 'Car', 'Mortgage', 'Personal' or 'Student'; status is 'Active' or 'Paid off'
+customers(id, full_name, city, province, signed_up_on, segment)
+    segment is 'New' (signed up in 2026), 'Regular' or 'VIP'
+products(id, name, category, price, cost, launched_on)
+    category is one of 'Electronics', 'Home & Kitchen', 'Clothing', 'Sports', 'Books',
+    'Beauty', 'Toys'. Profit per unit = price - cost.
+orders(id, customer_id -> customers.id, ordered_at, channel, status, shipping_fee, discount_pct)
+    channel is 'Website' or 'Mobile app'; status is 'Delivered', 'Shipped' or 'Cancelled'
+order_items(id, order_id -> orders.id, product_id -> products.id, quantity, unit_price)
+    Revenue of a line = quantity * unit_price * (100 - orders.discount_pct) / 100.
+    Leave out cancelled orders when counting sales or revenue.
+returns(id, order_item_id -> order_items.id, returned_on, reason, refund_amount)
+    reason is 'Changed mind', 'Defective', 'Not as described', 'Arrived late' or 'Wrong size'
+reviews(id, product_id -> products.id, customer_id -> customers.id, rating, reviewed_on)
+    rating is 1 to 5 stars
 """
 
 EXAMPLES = """\
-Q: How many customers does each branch have?
-SQL: SELECT b.name, COUNT(*) AS customers FROM customers c JOIN branches b ON b.id = c.branch_id
-     GROUP BY b.name ORDER BY customers DESC;
+Q: Revenue by product category in 2026
+SQL: SELECT p.category, ROUND(SUM(oi.quantity * oi.unit_price * (100 - o.discount_pct) / 100), 2) AS revenue
+     FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id
+     WHERE o.status <> 'Cancelled' AND o.ordered_at >= '2026-01-01' AND o.ordered_at < '2027-01-01'
+     GROUP BY p.category ORDER BY revenue DESC;
 
-Q: Monthly declined online payments in 2026
-SQL: SELECT date_trunc('month', paid_at)::date AS month, COUNT(*) AS declined FROM card_payments
-     WHERE status = 'Declined' AND channel = 'Online' AND paid_at >= '2026-01-01' AND paid_at < '2027-01-01'
-     GROUP BY 1 ORDER BY 1;
+Q: Number of orders per month in 2025
+SQL: SELECT date_trunc('month', ordered_at)::date AS month, COUNT(*) AS orders FROM orders
+     WHERE ordered_at >= '2025-01-01' AND ordered_at < '2026-01-01' GROUP BY 1 ORDER BY 1;
 """
 
 SYSTEM_PROMPT = f"""\
-You are the data assistant for Sample Bank, a made-up bank used for a demo. \
+You are the data analyst assistant for Sample Store, a made-up online store used for a demo. \
 You answer questions about its data by calling tools. Today is {{today}}. \
-The data runs from 2025-01-01 to 2026-12-24.
+The data runs from 2025-01-01 to 2026-12-24 (customers signed up from 2019).
 
 Rules:
 - For any question about numbers or records, call run_sql with ONE PostgreSQL SELECT query. \

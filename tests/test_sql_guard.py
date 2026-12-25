@@ -5,17 +5,17 @@ from app.tools.sql_tool import run_sql
 
 
 @pytest.mark.parametrize("query", [
-    "DELETE FROM loans",
-    "UPDATE accounts SET balance = 0",
+    "DELETE FROM returns",
+    "UPDATE orders SET status = 'Cancelled'",
     "DROP TABLE customers",
-    "INSERT INTO branches (name) VALUES ('x')",
-    "SELECT 1; DROP TABLE loans",
-    "WITH d AS (DELETE FROM loans RETURNING *) SELECT * FROM d",
-    "SELECT * INTO copy_of_loans FROM loans",
-    "TRUNCATE loans",
-    "GRANT ALL ON loans TO public",
+    "INSERT INTO products (name) VALUES ('x')",
+    "SELECT 1; DROP TABLE returns",
+    "WITH d AS (DELETE FROM returns RETURNING *) SELECT * FROM d",
+    "SELECT * INTO copy_of_returns FROM returns",
+    "TRUNCATE returns",
+    "GRANT ALL ON returns TO public",
     "SET statement_timeout = 0",
-    "COPY loans TO '/tmp/x'",
+    "COPY returns TO '/tmp/x'",
 ])
 def test_refuses_anything_but_select(query):
     with pytest.raises(GuardError):
@@ -27,7 +27,7 @@ def test_refuses_anything_but_select(query):
     "SELECT * FROM question_log",
     "SELECT * FROM pg_catalog.pg_roles",
     "SELECT * FROM information_schema.tables",
-    "SELECT * FROM public.loans",
+    "SELECT * FROM public.returns",
 ])
 def test_refuses_unknown_tables(query):
     with pytest.raises(GuardError):
@@ -46,7 +46,7 @@ def test_refuses_dangerous_functions(query):
 
 
 def test_comments_cannot_hide_code():
-    safe = check_sql("SELECT count(*) FROM loans -- ; DROP TABLE loans")
+    safe = check_sql("SELECT count(*) FROM returns -- ; DROP TABLE returns")
     assert "DROP" not in safe.upper()
 
 
@@ -56,17 +56,17 @@ def test_unreadable_sql_gets_a_helpful_error():
 
 
 def test_allows_joins_ctes_and_unions():
-    check_sql("""WITH late AS (SELECT * FROM loans WHERE days_late > 30)
-                 SELECT c.segment, count(*) FROM late JOIN customers c ON c.id = late.customer_id GROUP BY 1""")
-    check_sql("SELECT city FROM branches UNION SELECT city FROM merchants")
+    check_sql("""WITH big AS (SELECT * FROM orders WHERE discount_pct > 15)
+                 SELECT c.segment, count(*) FROM big JOIN customers c ON c.id = big.customer_id GROUP BY 1""")
+    check_sql("SELECT name FROM products UNION SELECT full_name FROM customers")
 
 
 def test_adds_a_row_limit():
     def last_line(q):
         return check_sql(q).splitlines()[-1].strip()
-    assert last_line("SELECT * FROM accounts") == f"LIMIT {MAX_ROWS}"
-    assert last_line("SELECT * FROM accounts LIMIT 99999") == f"LIMIT {MAX_ROWS}"
-    assert last_line("SELECT * FROM accounts LIMIT 5") == "LIMIT 5"
+    assert last_line("SELECT * FROM orders") == f"LIMIT {MAX_ROWS}"
+    assert last_line("SELECT * FROM orders LIMIT 99999") == f"LIMIT {MAX_ROWS}"
+    assert last_line("SELECT * FROM orders LIMIT 5") == "LIMIT 5"
 
 
 def test_full_names_are_masked():
@@ -82,18 +82,18 @@ def test_masked_even_when_renamed():
 
 
 def test_runs_and_returns_plain_values():
-    result = run_sql("SELECT type, round(avg(balance), 2) AS avg_balance FROM accounts GROUP BY type ORDER BY type")
-    assert result.columns == ["type", "avg_balance"]
-    assert [r[0] for r in result.rows] == ["Chequing", "Savings"]
+    result = run_sql("SELECT channel, round(avg(shipping_fee), 2) AS avg_fee FROM orders GROUP BY channel ORDER BY channel")
+    assert result.columns == ["channel", "avg_fee"]
+    assert [r[0] for r in result.rows] == ["Mobile app", "Website"]
     assert isinstance(result.rows[0][1], float)
 
 
 def test_big_results_are_cut_at_the_limit():
-    result = run_sql("SELECT id FROM card_payments")
+    result = run_sql("SELECT id FROM order_items")
     assert len(result.rows) == MAX_ROWS
 
 
 def test_slow_queries_stop_after_five_seconds():
     # A huge self-join that would run for minutes.
     with pytest.raises(GuardError, match="5 seconds"):
-        run_sql("SELECT count(*) FROM card_payments a, card_payments b WHERE a.amount + b.amount < 0")
+        run_sql("SELECT count(*) FROM order_items a, order_items b WHERE a.unit_price + b.unit_price < 0")

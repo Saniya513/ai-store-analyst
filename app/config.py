@@ -10,8 +10,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/bank"
-    readonly_database_url: str = "postgresql+psycopg://bank_reader:reader_pw@localhost:5432/bank"
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/store"
+    readonly_database_url: str = "postgresql+psycopg://store_reader:reader_pw@localhost:5432/store"
     readonly_password: str = "reader_pw"
 
     # Login. Set JWT_SECRET to a long random value; if it is empty a random one is made

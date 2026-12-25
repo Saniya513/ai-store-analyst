@@ -8,7 +8,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from app.data.seed import BANK_TABLES
+from app.data.seed import DATA_TABLES
 
 MAX_ROWS = 1000
 
@@ -59,9 +59,9 @@ def _check_tables(tree: exp.Expression) -> None:
     for table in tree.find_all(exp.Table):
         name = table.name.lower()
         if table.args.get("db") or table.args.get("catalog"):
-            raise GuardError(f"Use the bank tables directly, without a schema name: {table.sql()}")
-        if name not in BANK_TABLES and name not in cte_names:
-            raise GuardError(f"Unknown table '{table.name}'. You can only use: {', '.join(BANK_TABLES)}.")
+            raise GuardError(f"Use the store tables directly, without a schema name: {table.sql()}")
+        if name not in DATA_TABLES and name not in cte_names:
+            raise GuardError(f"Unknown table '{table.name}'. You can only use: {', '.join(DATA_TABLES)}.")
 
 
 def _check_functions(tree: exp.Expression) -> None:

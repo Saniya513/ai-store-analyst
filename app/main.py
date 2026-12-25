@@ -21,8 +21,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI Bank Assistant",
-    description="Ask questions in plain English about a made-up bank's data.",
+    title="AI Store Analyst",
+    description="Ask questions in plain English about a made-up online store's data.",
     version="0.1.0",
     lifespan=lifespan,
 )
