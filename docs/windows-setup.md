@@ -22,27 +22,53 @@ cd ai-store-analyst
 
 If it says `git` is not recognized, either install Git with `winget install Git.Git` and open a new PowerShell window, or go to the repo on GitHub, click **Code → Download ZIP**, extract the ZIP into `Documents`, and `cd` into the extracted folder.
 
-## 2. Make your settings file
+## 2. Choose where the AI model runs
+
+**Option A, free: Ollama on your own computer.** It needs about 8 GB of RAM and 5 GB of disk space.
+
+1. Install Ollama from https://ollama.com/download (choose Windows). It runs in the background, and its llama icon appears near the clock.
+2. Give the model room for the app's instructions. In PowerShell, run:
+   ```powershell
+   setx OLLAMA_CONTEXT_LENGTH 8192
+   ```
+   Then quit Ollama (right-click the llama icon → Quit) and start it again from the Start menu.
+3. Download the model (about 5 GB) and check that it answers:
+   ```powershell
+   ollama pull qwen2.5:7b
+   ollama run qwen2.5:7b "Say hello"
+   ```
+   If your computer has less than 8 GB of RAM, use `qwen2.5:3b` instead, everywhere this guide says `qwen2.5:7b`. It's faster but less accurate.
+
+**Option B: Hugging Face.** Make a token with the "Inference" permissions. Free accounts no longer include monthly credits, so you'll need prepaid credit or PRO (see step 6).
+
+## 3. Make your settings file
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env
 ```
 
-Notepad opens the file. Change these lines, then save and close it:
+Notepad opens the file. Find each line below and **change it in place**. Don't add a second copy of a line. Then save and close.
+
+For **Option A (Ollama)**:
 
 ```
-HF_TOKEN=hf_...your token...
 JWT_SECRET=any-long-random-text-you-make-up
 DEMO_PASSWORD=pick-a-password
 ADMIN_PASSWORD=pick-another-password
+HF_TOKEN=
+HF_MODEL=qwen2.5:7b
+HF_BACKUP_MODEL=
+MODEL_BASE_URL=http://host.docker.internal:11434/v1
+MODEL_TIMEOUT=300
 ```
 
-- **HF_TOKEN** is your Hugging Face token. Paste it straight into this file.
+For **Option B (Hugging Face)**, set `JWT_SECRET` and the two passwords as above, and paste your token after `HF_TOKEN=`. Leave the other lines as they are.
+
 - Your token is like a password. **Never paste it into a chat, an email, a screenshot or GitHub.** The `.env` file is in `.gitignore`, so Git won't upload it.
 - If a token is ever exposed, delete it on Hugging Face (Settings → Access Tokens) and make a new one.
 
-## 3. Start the app
+## 4. Start the app
 
 ```powershell
 docker compose up --build
@@ -50,7 +76,7 @@ docker compose up --build
 
 The first time, this takes a few minutes while Docker downloads Python and PostgreSQL. It's ready when you see a line like `Uvicorn running on http://0.0.0.0:8000`. Leave this window open, because closing it stops the app.
 
-## 4. Ask a question
+## 5. Ask a question
 
 1. Open http://localhost:8000 in your browser.
 2. Sign in as `demo`, with the `DEMO_PASSWORD` you set.
@@ -58,9 +84,11 @@ The first time, this takes a few minutes while Docker downloads Python and Postg
 
 You should get an answer, a chart, and a **Show SQL** button. To see the question log, sign out and sign in as `admin`, then click **Question log**.
 
-If you see "The AI model couldn't be reached", read the message. It usually means the token is wrong or your account has no credits (see step 6).
+With Ollama, the first answer can take a minute while the model loads, and later answers take about 10 to 60 seconds, depending on your computer.
 
-## 5. Run the accuracy test
+If you see "The AI model couldn't be reached", read the message and check "If something goes wrong" below.
+
+## 6. Run the accuracy test
 
 Open a **second** PowerShell window, go to the same folder, and start with 5 questions:
 
@@ -69,7 +97,7 @@ cd $HOME\Documents\ai-store-analyst
 docker compose exec app python -m evals.run --limit 5
 ```
 
-If that works, run all 60 questions. This takes a few minutes:
+If that works, run all 60 questions. With Hugging Face this takes a few minutes. With Ollama it can take 30 to 60 minutes, so leave it running:
 
 ```powershell
 docker compose exec app python -m evals.run
@@ -77,26 +105,19 @@ docker compose exec app python -m evals.run
 
 The last lines show your score, for example `47 / 60 correct (78.3%)`. A full report is saved in the `evals\reports` folder on your computer. It lists every question and, for misses, what went wrong.
 
-## 6. Hugging Face credits
+## About Hugging Face credits (Option B only)
 
-Since October 2026, free Hugging Face accounts get **no monthly credits** for Inference Providers, which is the service this app uses to run the AI model. Your options:
+Since October 2026, free Hugging Face accounts get **no monthly credits** for Inference Providers, which is the service the app uses for Option B. You'd need to buy a small prepaid credit (Settings → Billing) or upgrade to PRO ($9 a month, includes $2 of credits). Each question makes 2 to 4 model calls. Run the 5-question test first, then check Settings → Billing → Usage before you run all 60.
 
-- **Buy a small amount of prepaid credit** on Hugging Face (Settings → Billing). Each question makes 2 to 4 model calls. Run the 5-question test first, then check **Settings → Billing → Usage** to see what it cost before you run all 60.
-- **Upgrade to PRO** ($9 a month, includes $2 of credits each month).
-- **Use a free model on your own computer with Ollama** (see below). It's slower, and a small model scores lower on the test.
+With Option A (Ollama), nothing is paid, and document search uses simple offline word matching instead of the Hugging Face embedding model.
 
-### Free option: Ollama
+## If something goes wrong
 
-1. Install Ollama from https://ollama.com, then run `ollama pull qwen2.5:7b` in PowerShell. It downloads about 5 GB.
-2. In `.env`, set:
-   ```
-   HF_MODEL=qwen2.5:7b
-   HF_BACKUP_MODEL=
-   MODEL_BASE_URL=http://host.docker.internal:11434/v1
-   ```
-3. Restart the app: press `Ctrl+C` in the first window, then run `docker compose up` again.
-
-With Ollama, document search uses simple offline word matching instead of the Hugging Face embedding model.
+- **"The AI model couldn't be reached" with Ollama:** check that the llama icon is near the clock, and that `ollama run qwen2.5:7b "hi"` works in PowerShell. Also check that `MODEL_BASE_URL` in `.env` is exactly `http://host.docker.internal:11434/v1`. If it still fails, run `setx OLLAMA_HOST 0.0.0.0`, restart Ollama, and then restart the app.
+- **It times out:** raise `MODEL_TIMEOUT` in `.env` (for example to 600), then restart the app.
+- **Answers ignore the tools or make no sense:** the model may not have enough room. Check that you ran the `setx OLLAMA_CONTEXT_LENGTH 8192` step and restarted Ollama.
+- **"port is already allocated":** another program is using port 5432 or 8000. Stop it, or restart Docker Desktop.
+- **After changing `.env`:** press `Ctrl+C` in the app window, then run `docker compose up` again.
 
 ## Stopping and starting again
 

@@ -76,7 +76,7 @@ def default_model() -> ChatModel:
     from app.config import get_settings
 
     s = get_settings()
-    main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider, base_url=s.model_base_url)
-    backup = (HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider, base_url=s.model_base_url)
+    main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url)
+    backup = (HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url)
               if s.hf_backup_model else None)
     return ModelWithBackup(main, backup)
