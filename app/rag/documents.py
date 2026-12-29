@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Computed, Index, Text, delete, text
+from sqlalchemy import Computed, Index, Text, delete, select, text
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,6 +26,7 @@ class DocChunk(Base):
     document: Mapped[str] = mapped_column(Text)
     section: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
+    embedder: Mapped[str] = mapped_column(Text, default="")  # which method made the vector
     embedding = mapped_column(Vector(DIMENSIONS))
     tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', section || ' ' || content)", persisted=True))
 
@@ -70,7 +71,8 @@ def reindex(embedder: Embedder, directory: Path = DOCS_DIR) -> int:
     vectors = embedder.embed([f"{c.section}. {c.content}" for c in chunks])
     with session() as db:
         db.execute(delete(DocChunk))
-        db.add_all(DocChunk(document=c.document, section=c.section, content=c.content, embedding=v)
+        db.add_all(DocChunk(document=c.document, section=c.section, content=c.content, embedding=v,
+                            embedder=embedder.name)
                    for c, v in zip(chunks, vectors))
         db.commit()
     return len(chunks)
@@ -98,6 +100,10 @@ LIMIT :k
 
 def search(query: str, embedder: Embedder, k: int = 3) -> list[dict]:
     """Find the k pieces that best match the query, by meaning and by words (reciprocal rank fusion)."""
+    with session() as db:
+        built_with = db.scalar(select(DocChunk.embedder).limit(1))
+    if built_with != embedder.name:  # vectors from different methods can't be compared
+        reindex(embedder)
     vec = embedder.embed([query])[0]
     with session() as db:
         rows = db.execute(HYBRID_SQL, {"vec": str(vec), "query": query, "k": k}).all()

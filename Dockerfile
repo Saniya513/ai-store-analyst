@@ -11,7 +11,7 @@ COPY evals ./evals
 COPY docs ./docs
 
 # Run as a normal user, not root.
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser && mkdir -p evals/reports && chown -R appuser /app/evals/reports
 USER appuser
 
 EXPOSE 8000

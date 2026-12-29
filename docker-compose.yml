@@ -30,6 +30,10 @@ services:
       READONLY_PASSWORD: ${READONLY_PASSWORD:-reader_pw}
     ports:
       - "8000:8000"
+    volumes:
+      - ./evals/reports:/app/evals/reports  # accuracy reports appear on your computer
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # lets the app reach Ollama on your computer
 
 volumes:
   pgdata:

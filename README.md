@@ -63,6 +63,8 @@ A few patterns are planted on purpose, so the demo has something to find. Black 
 
 ## Run it
 
+**On Windows?** Follow the step-by-step guide: [docs/windows-setup.md](docs/windows-setup.md).
+
 ### With Docker (easiest)
 
 ```bash
@@ -93,6 +95,8 @@ The API documentation is at http://localhost:8000/docs.
 
 The token is only needed for real answers. Never commit `.env`. It's already in `.gitignore`.
 
+**Credits:** free Hugging Face accounts no longer include monthly inference credits, so you'll need a little prepaid credit or a PRO plan. To use no credits at all, run a model on your own computer with [Ollama](https://ollama.com) and set `MODEL_BASE_URL` (see `.env.example`). If the model can't be reached, the app says why instead of crashing, and document search falls back to offline word matching.
+
 The main model is `Qwen/Qwen2.5-72B-Instruct` and the backup is `meta-llama/Llama-3.3-70B-Instruct`. Any Hugging Face chat model that supports tool calling works, so you can change them in `.env`.
 
 ## Tests
@@ -101,7 +105,7 @@ The main model is `Qwen/Qwen2.5-72B-Instruct` and the backup is `meta-llama/Llam
 pytest
 ```
 
-There are 143 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
+There are 148 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
 
 They cover:
 - **Safety:** every SQL guard, the read-only user really can't write, slow queries stop at 5 seconds, users can't see each other's chats, and only admins see the log.

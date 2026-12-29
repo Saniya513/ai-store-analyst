@@ -1,4 +1,5 @@
 """The /api endpoints."""
+import logging
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -17,6 +18,16 @@ from app.tools.chart_tool import MAKE_CHART
 from app.tools.docs_tool import make_search_tool
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger(__name__)
+
+
+def model_error_hint(error: Exception) -> str:
+    text = str(error)
+    if "402" in text or "credit" in text.lower():
+        return "your Hugging Face account has no inference credits left (see the README)."
+    if "401" in text or "403" in text:
+        return "the Hugging Face token was refused. Check HF_TOKEN in .env."
+    return text.splitlines()[0][:200] if text else type(error).__name__
 
 
 def get_agent() -> Agent:
@@ -84,7 +95,11 @@ def ask(body: AskRequest, user: User = Depends(current_user), agent: Agent = Dep
         history = [{"role": m.role, "content": m.content} for m in convo.messages]
 
         started = time.perf_counter()
-        result = agent.answer(body.question, history)
+        try:
+            result = agent.answer(body.question, history)
+        except Exception as e:
+            log.exception("The AI model could not answer")
+            raise HTTPException(503, f"The AI model couldn't be reached: {model_error_hint(e)}") from e
         ms = int((time.perf_counter() - started) * 1000)
 
         db.add(Message(conversation_id=convo.id, role="user", content=body.question))

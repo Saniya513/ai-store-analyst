@@ -29,11 +29,14 @@ class ChatModel(Protocol):
 
 
 class HuggingFaceModel:
-    """An open model served through Hugging Face Inference Providers."""
+    """An open model served through Hugging Face Inference Providers, or by a local server (base_url)."""
 
-    def __init__(self, model: str, token: str, provider: str = "auto", timeout: float = 60):
+    def __init__(self, model: str, token: str, provider: str = "auto", timeout: float = 60, base_url: str = ""):
         self.model = model
-        self.client = InferenceClient(token=token or None, provider=provider, timeout=timeout)
+        if base_url:  # a local or self-hosted server, such as Ollama
+            self.client = InferenceClient(base_url=base_url, api_key=token or "none", timeout=timeout)
+        else:
+            self.client = InferenceClient(token=token or None, provider=provider, timeout=timeout)
 
     def chat(self, messages: list[dict], tools: list[dict]) -> ChatReply:
         response = self.client.chat_completion(
@@ -73,6 +76,7 @@ def default_model() -> ChatModel:
     from app.config import get_settings
 
     s = get_settings()
-    main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider)
-    backup = HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider) if s.hf_backup_model else None
+    main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider, base_url=s.model_base_url)
+    backup = (HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider, base_url=s.model_base_url)
+              if s.hf_backup_model else None)
     return ModelWithBackup(main, backup)

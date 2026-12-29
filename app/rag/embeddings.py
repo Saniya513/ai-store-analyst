@@ -4,16 +4,21 @@ Texts with similar meaning get similar vectors, which is how "send it back"
 can find a paragraph about "returns".
 """
 import hashlib
+import logging
 import math
 import re
+from functools import lru_cache
 from typing import Protocol
 
 from huggingface_hub import InferenceClient
 
+log = logging.getLogger(__name__)
 DIMENSIONS = 384  # all-MiniLM-L6-v2 makes vectors of 384 numbers
 
 
 class Embedder(Protocol):
+    name: str
+
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
@@ -22,6 +27,7 @@ class HuggingFaceEmbedder:
 
     def __init__(self, model: str, token: str, provider: str = "auto"):
         self.model = model
+        self.name = f"hf:{model}"
         self.client = InferenceClient(token=token, provider=provider, timeout=60)
 
     def embed(self, texts: list[str]) -> list[list[float]]:
@@ -39,8 +45,10 @@ class HashingEmbedder:
     """An offline stand-in: counts words into 384 buckets. No model or network needed.
 
     It only matches shared words (and word stems), not meaning, so it is used for
-    tests and when no Hugging Face token is set.
+    tests and when Hugging Face can't be used.
     """
+
+    name = "offline-hashing"
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         return [self._one(t) for t in texts]
@@ -59,10 +67,17 @@ def _normalise(v: list[float]) -> list[float]:
     return [x / length for x in v]
 
 
+@lru_cache
 def default_embedder() -> Embedder:
+    """The Hugging Face embedder if it works with your token, otherwise the offline one."""
     from app.config import get_settings
 
     s = get_settings()
-    if s.hf_token:
-        return HuggingFaceEmbedder(s.hf_embedding_model, s.hf_token, s.hf_provider)
+    if s.hf_token and not s.model_base_url:
+        hf = HuggingFaceEmbedder(s.hf_embedding_model, s.hf_token, s.hf_provider)
+        try:
+            hf.embed(["test"])
+            return hf
+        except Exception as e:  # no credits, wrong token, network down...
+            log.warning("Hugging Face embeddings unavailable (%s); using offline word matching instead", e)
     return HashingEmbedder()
