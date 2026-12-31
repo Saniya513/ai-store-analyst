@@ -2,7 +2,7 @@
 const EXAMPLES = [
   "Which product category made the most revenue last month?",
   "Daily orders in November 2026",
-  "Which products are returned most often, and why?",
+  "Which products get returned the most, and why?",
   "Share of orders placed in the mobile app, by month",
 ];
 
@@ -123,6 +123,20 @@ function newChat() {
   loadChats();
 }
 
+function showHelp(help) {
+  $("suggestions").replaceChildren(...help.suggestions.flatMap((group) => [
+    el("h3", { textContent: group.topic }),
+    ...group.questions.map((q) => {
+      const b = el("button", { type: "button", textContent: q });
+      b.onclick = () => ask(q);
+      return b;
+    }),
+  ]));
+  $("tables").replaceChildren(...help.tables.flatMap((t) => [
+    el("dt", { textContent: t.table }), el("dd", { textContent: t.about }),
+  ]));
+}
+
 function start() {
   $("ask-form").onsubmit = (e) => {
     e.preventDefault();
@@ -132,7 +146,7 @@ function start() {
     ask(q);
   };
   $("new-chat").onclick = newChat;
-  api("/api/schema").then((s) => { $("schema-text").textContent = s.tables; }).catch(() => {});
+  api("/api/schema").then(showHelp).catch(() => {});
   newChat();
 }
 

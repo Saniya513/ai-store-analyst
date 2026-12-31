@@ -29,10 +29,15 @@
     <ul id="chats"></ul>
     <p><a id="admin-link" href="/admin" hidden>Question log (admin)</a></p>
     <button id="sign-out" type="button" class="link">Sign out</button>
-    <details id="schema">
-      <summary>What can I ask?</summary>
-      <pre id="schema-text"></pre>
-    </details>
+    <section id="ask-help">
+      <h2>What can I ask?</h2>
+      <p class="note">Click a question to ask it, or type your own.</p>
+      <div id="suggestions"></div>
+      <details id="db-details">
+        <summary>Database details</summary>
+        <dl id="tables"></dl>
+      </details>
+    </section>
   </aside>
 
   <main>

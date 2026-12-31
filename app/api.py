@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.agent.agent import RUN_SQL, Agent
 from app.agent.models import default_model
-from app.agent.prompts import SCHEMA
+from app.agent.prompts import SUGGESTED_QUESTIONS, TABLES_FOR_PEOPLE
 from app.auth import (admin_user, authenticate, create_token, current_user, login_limiter,
                       question_limiter)
 from app.store import Conversation, Message, User, session
@@ -134,8 +134,8 @@ def get_conversation(conversation_id: int, user: User = Depends(current_user)) -
 
 @router.get("/schema", tags=["ask"])
 def schema(user: User = Depends(current_user)) -> dict:
-    """The tables the assistant knows, for the 'What can I ask?' panel."""
-    return {"tables": SCHEMA}
+    """Example questions and the tables in plain words, for the 'What can I ask?' panel."""
+    return {"suggestions": SUGGESTED_QUESTIONS, "tables": TABLES_FOR_PEOPLE}
 
 
 # ---- admin ---------------------------------------------------------------------

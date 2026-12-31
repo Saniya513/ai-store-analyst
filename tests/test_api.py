@@ -53,4 +53,6 @@ def test_empty_question_is_rejected(client, demo):
 
 def test_home_page_and_schema(client, demo):
     assert client.get("/").status_code == 200
-    assert "order_items" in client.get("/api/schema", headers=demo).json()["tables"]
+    help = client.get("/api/schema", headers=demo).json()
+    assert "order_items" in [t["table"] for t in help["tables"]]
+    assert any("return" in q.lower() for g in help["suggestions"] for q in g["questions"])

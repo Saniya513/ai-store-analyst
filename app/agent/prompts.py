@@ -21,6 +21,39 @@ reviews(id, product_id -> products.id, customer_id -> customers.id, rating, revi
     rating is 1 to 5 stars
 """
 
+# The same tables in plain words, for the "Database details" panel in the app.
+TABLES_FOR_PEOPLE = [
+    {"table": "customers", "about": "Who shops at the store: city, province, sign-up date, and segment (New, Regular or VIP)."},
+    {"table": "products", "about": "What the store sells: name, category, price and cost."},
+    {"table": "orders", "about": "Each order: date, website or mobile app, status, shipping fee and discount."},
+    {"table": "order_items", "about": "The products in each order, with quantity and price."},
+    {"table": "returns", "about": "Items sent back, with the reason and the refund."},
+    {"table": "reviews", "about": "Star ratings (1 to 5) that customers gave products."},
+]
+
+# Example questions shown in the app, grouped by topic.
+SUGGESTED_QUESTIONS = [
+    {"topic": "Sales", "questions": [
+        "Which product category made the most revenue in 2026?",
+        "Daily orders in November 2026",
+        "Share of orders placed in the mobile app, by month",
+    ]},
+    {"topic": "Products and returns", "questions": [
+        "Which products get returned the most, and why?",
+        "Which 3 products have the lowest average rating?",
+        "Top 5 products by units sold",
+    ]},
+    {"topic": "Customers", "questions": [
+        "How many customers are in each segment?",
+        "Which city has the most customers?",
+    ]},
+    {"topic": "Store policies", "questions": [
+        "What is the return policy for clothing?",
+        "How much does express shipping cost?",
+        "Does the warranty cover water damage?",
+    ]},
+]
+
 EXAMPLES = """\
 Q: Revenue by product category in 2026
 SQL: SELECT p.category, ROUND(SUM(oi.quantity * oi.unit_price * (100 - o.discount_pct) / 100), 2) AS revenue
