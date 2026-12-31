@@ -36,8 +36,6 @@ def get_agent() -> Agent:
     return Agent(default_model(), tools=[RUN_SQL, MAKE_CHART, make_search_tool(default_embedder())])
 
 
-# ---- login ---------------------------------------------------------------------
-
 class LoginRequest(BaseModel):
     username: str = Field(max_length=50)
     password: str = Field(max_length=200)
@@ -56,8 +54,6 @@ def login(body: LoginRequest, request: Request) -> dict:
 def me(user: User = Depends(current_user)) -> dict:
     return {"id": user.id, "username": user.username, "role": user.role}
 
-
-# ---- asking --------------------------------------------------------------------
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
@@ -172,8 +168,6 @@ def schema(user: User = Depends(current_user)) -> dict:
     """Example questions and the tables in plain words, for the 'What can I ask?' panel."""
     return {"suggestions": SUGGESTED_QUESTIONS, "tables": TABLES_FOR_PEOPLE}
 
-
-# ---- admin ---------------------------------------------------------------------
 
 @router.get("/admin/question-log", tags=["admin"])
 def question_log(limit: int = 100, admin: User = Depends(admin_user)) -> list[dict]:
