@@ -37,7 +37,7 @@
           const pre = document.createElement("pre");
           pre.textContent = (r.sql || []).join("\n\n");
           sql.append(pre);
-          tr.append(cell(new Date(r.asked_at).toLocaleString()), cell(r.user), cell(r.question), sql,
+          tr.append(cell(new Date(r.asked_at).toLocaleString()), cell(r.user), cell(r.question + (r.chat_deleted ? " (chat deleted by user)" : "")), sql,
             cell((r.errors || []).join("; ")), cell(r.model), cell(r.duration_ms != null ? `${(r.duration_ms / 1000).toFixed(1)} s` : ""));
           return tr;
         }));

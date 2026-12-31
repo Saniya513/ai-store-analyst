@@ -125,12 +125,26 @@ async function loadChats() {
     const chats = await api("/api/conversations");
     $("chats").replaceChildren(...chats.map((c) => {
       const label = pending.has(c.id) ? `⏳ ${c.title}` : c.title;
-      const b = el("button", { type: "button", textContent: label, title: c.title });
+      const b = el("button", { type: "button", className: "open", textContent: label, title: c.title });
       if (c.id === conversationId) b.setAttribute("aria-current", "true");
       b.onclick = () => openChat(c.id);
-      return el("li", {}, [b]);
+      const del = el("button", { type: "button", className: "delete", textContent: "×", title: "Delete this chat" });
+      del.setAttribute("aria-label", `Delete chat: ${c.title}`);
+      del.onclick = () => deleteChat(c.id, c.title);
+      return el("li", {}, [b, del]);
     }));
   } catch { /* not signed in yet */ }
+}
+
+async function deleteChat(id, title) {
+  if (!confirm(`Delete the chat "${title}"? This can't be undone.`)) return;
+  try {
+    await api(`/api/conversations/${id}`, { method: "DELETE" });
+  } catch (err) {
+    addError(err.message);
+    return;
+  }
+  if (id === conversationId) newChat(); else loadChats();
 }
 
 async function openChat(id) {

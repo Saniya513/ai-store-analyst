@@ -79,3 +79,29 @@ def test_reader_cannot_see_app_tables(client):
     from app.db import readonly_engine
     with readonly_engine().connect() as conn, pytest.raises(Exception):
         conn.execute(text("SELECT * FROM users"))
+
+
+def test_deleting_a_chat_hides_it_but_keeps_the_audit_log(client, demo, admin):
+    use_model(say("ok"))
+    convo_id = client.post("/api/ask", json={"question": "Delete me later"}, headers=demo).json()["conversation_id"]
+    assert client.delete(f"/api/conversations/{convo_id}", headers=demo).status_code == 204
+    assert all(c["id"] != convo_id for c in client.get("/api/conversations", headers=demo).json())
+    assert client.get(f"/api/conversations/{convo_id}", headers=demo).status_code == 404
+    log = client.get("/api/admin/question-log", headers=admin).json()
+    entry = next(r for r in log if r["question"] == "Delete me later")
+    assert entry["chat_deleted"] is True
+
+
+def test_cannot_delete_someone_elses_chat(client, demo, admin):
+    use_model(say("ok"))
+    convo_id = client.post("/api/ask", json={"question": "mine only"}, headers=demo).json()["conversation_id"]
+    assert client.delete(f"/api/conversations/{convo_id}", headers=admin).status_code == 404
+    assert client.get(f"/api/conversations/{convo_id}", headers=demo).status_code == 200
+
+
+def test_cannot_ask_in_a_deleted_chat(client, demo):
+    use_model(say("ok"))
+    convo_id = client.post("/api/ask", json={"question": "x"}, headers=demo).json()["conversation_id"]
+    client.delete(f"/api/conversations/{convo_id}", headers=demo)
+    use_model(say("ok"))
+    assert client.post("/api/ask", json={"question": "y", "conversation_id": convo_id}, headers=demo).status_code == 404

@@ -35,6 +35,8 @@ class Conversation(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(200))
+    # Set when the user deletes the chat. It disappears for them, but stays in the admin question log.
+    deleted_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=_now, server_default=func.now())
     messages: Mapped[list["Message"]] = relationship(order_by="Message.id", cascade="all, delete-orphan")
 
@@ -65,6 +67,9 @@ def create_tables() -> None:
     with admin_engine().begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(admin_engine())
+    # Columns added after the first release (create_all doesn't change existing tables).
+    with admin_engine().begin() as conn:
+        conn.execute(text("ALTER TABLE conversations ADD COLUMN IF NOT EXISTS deleted_at timestamptz"))
 
 
 def session() -> Session:

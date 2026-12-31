@@ -9,9 +9,15 @@ aside h1 { font-size: 20px; margin: 0 0 4px; }
 aside h2 { font-size: 14px; color: var(--mute); margin: 20px 0 6px; }
 .note { font-size: 13px; color: var(--mute); margin: 0 0 14px; }
 #chats { list-style: none; padding: 0; margin: 0; }
-#chats button { all: unset; display: block; width: 100%; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+#chats li { display: flex; align-items: center; border-radius: 6px; }
+#chats li:hover, #chats li:has([aria-current]) { background: var(--bg); }
+#chats .delete { all: unset; cursor: pointer; padding: 2px 8px; color: var(--mute); font-size: 18px; line-height: 1; opacity: 0; border-radius: 4px; }
+#chats li:hover .delete, #chats .delete:focus-visible { opacity: 1; }
+#chats .delete:hover { color: var(--red); }
+@media (hover: none) { #chats .delete { opacity: 1; } }
+#chats .open { all: unset; display: block; flex: 1; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 6px; cursor: pointer;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-#chats button:hover, #chats button[aria-current] { background: var(--bg); }
+
 #ask-help { margin-top: 20px; }
 #ask-help h3 { font-size: 13px; margin: 12px 0 4px; }
 #suggestions button { all: unset; display: block; width: 100%; padding: 5px 8px; border-radius: 6px; cursor: pointer;

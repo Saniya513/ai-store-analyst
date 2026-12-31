@@ -1,6 +1,7 @@
 """The /api endpoints."""
 import logging
 import time
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -76,8 +77,8 @@ class AskResponse(BaseModel):
 
 def _own_conversation(db, conversation_id: int, user: User) -> Conversation:
     convo = db.get(Conversation, conversation_id)
-    # Someone else's chat looks exactly like a missing one, so ids can't be probed.
-    if convo is None or convo.user_id != user.id:
+    # Someone else's chat, or a deleted one, looks exactly like a missing one, so ids can't be probed.
+    if convo is None or convo.user_id != user.id or convo.deleted_at is not None:
         raise HTTPException(404, "Conversation not found")
     return convo
 
@@ -140,7 +141,8 @@ def ask(body: AskRequest, user: User = Depends(current_user), agent: Agent = Dep
 @router.get("/conversations", tags=["conversations"])
 def list_conversations(user: User = Depends(current_user)) -> list[dict]:
     with session() as db:
-        rows = db.scalars(select(Conversation).where(Conversation.user_id == user.id)
+        rows = db.scalars(select(Conversation)
+                          .where(Conversation.user_id == user.id, Conversation.deleted_at.is_(None))
                           .order_by(Conversation.id.desc()).limit(50))
         return [{"id": c.id, "title": c.title, "created_at": c.created_at} for c in rows]
 
@@ -156,6 +158,15 @@ def get_conversation(conversation_id: int, user: User = Depends(current_user)) -
         ]}
 
 
+@router.delete("/conversations/{conversation_id}", status_code=204, tags=["conversations"])
+def delete_conversation(conversation_id: int, user: User = Depends(current_user)) -> None:
+    """Delete one of my chats. It's hidden from me, but kept in the admin question log for auditing."""
+    with session() as db:
+        convo = _own_conversation(db, conversation_id, user)
+        convo.deleted_at = datetime.now(timezone.utc)
+        db.commit()
+
+
 @router.get("/schema", tags=["ask"])
 def schema(user: User = Depends(current_user)) -> dict:
     """Example questions and the tables in plain words, for the 'What can I ask?' panel."""
@@ -169,7 +180,7 @@ def question_log(limit: int = 100, admin: User = Depends(admin_user)) -> list[di
     """Every question asked: who, the SQL, tools, time taken, model, and any errors."""
     with session() as db:
         rows = db.execute(
-            select(Message, User.username)
+            select(Message, User.username, Conversation.deleted_at)
             .join(Conversation, Conversation.id == Message.conversation_id)
             .join(User, User.id == Conversation.user_id)
             .where(Message.role == "assistant")
@@ -177,8 +188,9 @@ def question_log(limit: int = 100, admin: User = Depends(admin_user)) -> list[di
             .limit(min(limit, 500))
         ).all()
         return [{"id": m.id, "asked_at": m.created_at, "user": username, "question": m.question,
+                 "chat_deleted": deleted_at is not None,
                  "answer": m.content, "sql": m.sql, "tools_used": m.tools_used, "errors": m.tool_errors,
-                 "model": m.model, "duration_ms": m.duration_ms} for m, username in rows]
+                 "model": m.model, "duration_ms": m.duration_ms} for m, username, deleted_at in rows]
 
 
 @router.post("/admin/documents/reindex", tags=["admin"])
