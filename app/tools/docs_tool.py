@@ -29,7 +29,10 @@ def make_search_tool(embedder: Embedder) -> Tool:
                     "payments, privacy, support hours) and get the best matching paragraphs.",
         params=SearchParams,
         run=run,
-        rule="- For questions about store policies or rules, call search_documents and answer ONLY from the "
-             "paragraphs it returns, naming the document. If they don't contain the answer, say you couldn't "
-             "find it in the store's documents. Questions can need both tools.",
+        rule="- For ANY question about store policies or rules (returns, refunds, shipping, delivery, warranty, "
+             "VIP, discounts, payments, gift cards, privacy, support hours), ALWAYS call search_documents first, "
+             "even if you think you know the answer: Sample Store's rules differ from other stores. Answer ONLY from "
+             "the paragraphs it returns, quote the key number or rule exactly as written, and name the document. If "
+             "they don't contain the answer, say you couldn't find it in the store's documents. Questions can need "
+             "both tools.",
     )

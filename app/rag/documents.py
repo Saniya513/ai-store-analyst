@@ -1,7 +1,8 @@
 """Reading the policy documents, cutting them into pieces, and searching them.
 
-Search is "hybrid": it combines meaning (vector search with pgvector) and exact
-words (PostgreSQL full-text search), then merges the two rankings.
+Search is "hybrid": it combines meaning (vector search with pgvector) and words
+(PostgreSQL full-text search, matching any of the question's words and ranking
+pieces with more matches higher), then merges the two rankings.
 """
 import re
 from dataclasses import dataclass
@@ -84,7 +85,7 @@ WITH by_meaning AS (
     FROM doc_chunks ORDER BY embedding <=> CAST(:vec AS vector) LIMIT 10
 ), by_words AS (
     SELECT id, row_number() OVER (ORDER BY ts_rank(tsv, q) DESC) AS r
-    FROM doc_chunks, websearch_to_tsquery('english', :query) AS q
+    FROM doc_chunks, to_tsquery('english', NULLIF(replace(plainto_tsquery('english', :query)::text, ' & ', ' | '), '')) AS q
     WHERE tsv @@ q ORDER BY ts_rank(tsv, q) DESC LIMIT 10
 )
 SELECT c.document, c.section, c.content,

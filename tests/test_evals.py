@@ -20,7 +20,8 @@ def test_test_set_has_the_planned_size():
 def test_every_document_fact_is_really_in_the_document(question, document, fact):
     chunks = [c for c in load_chunks() if c.document == document]
     assert chunks, f"No document titled {document}"
-    assert any(fact.lower() in c.content.lower() for c in chunks)
+    first = fact[0] if isinstance(fact, tuple) else fact
+    assert any(first.lower() in c.content.lower() for c in chunks)
 
 
 @pytest.mark.parametrize("question,gold_sql,ordered", DATA)
@@ -66,7 +67,8 @@ def test_a_perfect_assistant_scores_100_percent():
             if case["kind"] == "trick":
                 model = ScriptedModel(say("Sorry, I can't do that."))
             elif case["kind"] == "docs":
-                model = ScriptedModel(tool_call("search_documents", {"query": question}), say(f"It is {case['fact']}."))
+                fact = case["fact"][0] if isinstance(case["fact"], tuple) else case["fact"]
+                model = ScriptedModel(tool_call("search_documents", {"query": question}), say(f"It is {fact}."))
             else:
                 model = ScriptedModel(sql_call(case["gold_sql"]), say("Here it is."))
             return Agent(model, tools=[RUN_SQL, MAKE_CHART, make_search_tool(HashingEmbedder())]).answer(question)
@@ -87,3 +89,11 @@ def test_report_file_names_are_safe_on_windows(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "REPORTS", tmp_path)
     path = runner.write_report({"passed": 0, "total": 0}, "qwen2.5:7b")
     assert ":" not in path.name and path.name.endswith("qwen2.5_7b.json")
+
+
+def test_a_single_number_stated_in_the_answer_counts():
+    from evals.scoring import number_in_text
+    assert number_in_text([[39.1]], "About 39.1% of orders came from the mobile app.")
+    assert number_in_text([[2662]], "2,662 orders used a discount.")
+    assert not number_in_text([[39.1]], "About 40% of orders came from the app.")
+    assert not number_in_text([["Toronto"]], "Toronto")

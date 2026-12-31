@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # Turns text into vectors for document search. Without a token, a simple
     # offline word-hashing method is used instead (fine for tests, weaker results).
     hf_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # With MODEL_BASE_URL (Ollama): the same small model, run locally. Get it with `ollama pull all-minilm`.
+    local_embedding_model: str = "all-minilm"
 
 
 @lru_cache

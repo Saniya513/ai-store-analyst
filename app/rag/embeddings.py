@@ -10,6 +10,7 @@ import re
 from functools import lru_cache
 from typing import Protocol
 
+import httpx
 from huggingface_hub import InferenceClient
 
 log = logging.getLogger(__name__)
@@ -39,6 +40,24 @@ class HuggingFaceEmbedder:
                 v = [sum(col) / len(v) for col in zip(*v)]
             vectors.append(_normalise(v))
         return vectors
+
+
+class LocalEmbedder:
+    """An embedding model on a local OpenAI-compatible server, such as Ollama's all-minilm."""
+
+    def __init__(self, model: str, base_url: str, timeout: float = 60):
+        self.model = model
+        self.url = base_url.rstrip("/") + "/embeddings"
+        self.timeout = timeout
+        self.name = f"local:{model}"
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        res = httpx.post(self.url, json={"model": self.model, "input": texts}, timeout=self.timeout)
+        res.raise_for_status()
+        vectors = [item["embedding"] for item in sorted(res.json()["data"], key=lambda d: d["index"])]
+        if vectors and len(vectors[0]) != DIMENSIONS:
+            raise ValueError(f"{self.model} makes vectors of {len(vectors[0])} numbers; {DIMENSIONS} are needed")
+        return [_normalise(v) for v in vectors]
 
 
 class HashingEmbedder:
@@ -73,7 +92,15 @@ def default_embedder() -> Embedder:
     from app.config import get_settings
 
     s = get_settings()
-    if s.hf_token and not s.model_base_url:
+    if s.model_base_url:
+        local = LocalEmbedder(s.local_embedding_model, s.model_base_url)
+        try:
+            local.embed(["test"])
+            return local
+        except Exception as e:
+            log.warning("Local embeddings unavailable (%s); run `ollama pull %s`. Using offline word matching.",
+                        e, s.local_embedding_model)
+    elif s.hf_token:
         hf = HuggingFaceEmbedder(s.hf_embedding_model, s.hf_token, s.hf_provider)
         try:
             hf.embed(["test"])

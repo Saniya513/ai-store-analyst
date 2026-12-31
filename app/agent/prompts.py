@@ -7,6 +7,7 @@ assistant can be pointed at different data by changing only those.
 SCHEMA = """\
 customers(id, full_name, city, province, signed_up_on, segment)
     segment is 'New' (signed up in 2026), 'Regular' or 'VIP'
+    province is a two-letter code: 'ON', 'QC', 'BC', 'AB', 'MB', 'NS' or 'SK' (Ontario is 'ON')
 products(id, name, category, price, cost, launched_on)
     category is one of 'Electronics', 'Home & Kitchen', 'Clothing', 'Sports', 'Books',
     'Beauty', 'Toys'. Profit per unit = price - cost.
@@ -19,6 +20,10 @@ returns(id, order_item_id -> order_items.id, returned_on, reason, refund_amount)
     reason is 'Changed mind', 'Defective', 'Not as described', 'Arrived late' or 'Wrong size'
 reviews(id, product_id -> products.id, customer_id -> customers.id, rating, reviewed_on)
     rating is 1 to 5 stars
+
+PostgreSQL tips:
+- Dividing two counts gives a whole number: use 100.0 * a / b for a percentage.
+- A rate per product needs every item sold, so use LEFT JOIN returns ... ON returns.order_item_id = order_items.id.
 """
 
 # The same tables in plain words, for the "Database details" panel in the app.
@@ -66,6 +71,13 @@ SQL: SELECT p.name, COUNT(*) AS returns, MODE() WITHIN GROUP (ORDER BY r.reason)
      FROM returns r JOIN order_items oi ON oi.id = r.order_item_id JOIN products p ON p.id = oi.product_id
      GROUP BY p.name ORDER BY returns DESC LIMIT 5;
 
+Q: What share of orders used a discount, in percent?
+SQL: SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE discount_pct > 0) / COUNT(*), 1) AS pct_with_discount
+     FROM orders;
+
+Q: Can I return a gift card?
+Tool: search_documents with query "return gift card", then answer only from the paragraphs it returns.
+
 Q: Number of orders per month in 2025
 SQL: SELECT date_trunc('month', ordered_at)::date AS month, COUNT(*) AS orders FROM orders
      WHERE ordered_at >= '2025-01-01' AND ordered_at < '2026-01-01' GROUP BY 1 ORDER BY 1;
@@ -78,6 +90,7 @@ The data runs from 2025-01-01 to 2026-12-24 (customers signed up from 2019).
 
 Rules:
 - For any question about numbers or records, call run_sql with ONE PostgreSQL SELECT query. \
+When asked for a percentage, average or rate, compute it in the SQL so the result holds that number. \
 Never guess numbers: every number you state must come from a tool result.
 - Never guess reasons or causes either. When a question asks "why", query the columns that \
 hold reasons (for example returns.reason) and report what they show. If the data has no \

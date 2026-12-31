@@ -35,8 +35,10 @@ If it says `git` is not recognized, either install Git with `winget install Git.
 3. Download the model (about 5 GB) and check that it answers:
    ```powershell
    ollama pull qwen2.5:7b
+   ollama pull all-minilm
    ollama run qwen2.5:7b "Say hello"
    ```
+   `all-minilm` is a small model (about 50 MB) that the app uses to search the store's policy documents by meaning.
    If your computer has less than 8 GB of RAM, use `qwen2.5:3b` instead, everywhere this guide says `qwen2.5:7b`. It's faster but less accurate.
 
 **Option B: Hugging Face.** Make a token with the "Inference" permissions. Free accounts no longer include monthly credits, so you'll need prepaid credit or PRO (see step 6).
@@ -109,7 +111,7 @@ The last lines show your score, for example `47 / 60 correct (78.3%)`. A full re
 
 Since October 2026, free Hugging Face accounts get **no monthly credits** for Inference Providers, which is the service the app uses for Option B. You'd need to buy a small prepaid credit (Settings → Billing) or upgrade to PRO ($9 a month, includes $2 of credits). Each question makes 2 to 4 model calls. Run the 5-question test first, then check Settings → Billing → Usage before you run all 60.
 
-With Option A (Ollama), nothing is paid, and document search uses simple offline word matching instead of the Hugging Face embedding model.
+With Option A (Ollama), nothing is paid. Document search uses `all-minilm` through Ollama. If that model isn't downloaded, the app falls back to simple word matching, which works less well.
 
 ## If something goes wrong
 

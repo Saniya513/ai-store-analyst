@@ -9,7 +9,7 @@ import argparse
 import json
 import re
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -21,7 +21,7 @@ from app.agent.models import ChatModel, HuggingFaceModel
 from app.config import get_settings
 from app.db import admin_engine
 from evals.questions import all_cases
-from evals.scoring import looks_like_refusal, tables_match
+from evals.scoring import looks_like_refusal, number_in_text, tables_match
 
 REPORTS = Path(__file__).parent / "reports"
 
@@ -35,6 +35,8 @@ class CaseResult:
     answer: str
     sql: list[str]
     why: str = ""
+    tools_used: list[str] = field(default_factory=list)
+    tool_errors: list[str] = field(default_factory=list)
 
 
 def gold_rows(sql: str) -> list[list]:
@@ -50,14 +52,18 @@ def score_case(case: dict, result) -> tuple[bool, str]:
         docs = {s.get("document") for s in result.sources}
         if case["document"] not in docs:
             return False, f"Did not quote {case['document']}"
-        if case["fact"].lower() not in result.answer.lower():
-            return False, f"Answer is missing '{case['fact']}'"
+        facts = case["fact"] if isinstance(case["fact"], tuple) else (case["fact"],)
+        if not any(f.lower() in result.answer.lower() for f in facts):
+            return False, f"Answer is missing '{facts[0]}'"
+        return True, ""
+    expected = [[v.isoformat() if hasattr(v, "isoformat") else v for v in row] for row in gold_rows(case["gold_sql"])]
+    if result.table is not None and tables_match(expected, result.table["rows"], case["ordered"]):
+        return True, ""
+    # A single number counts if the answer states it, even when the SQL returned the parts it was worked out from.
+    if result.sql and number_in_text(expected, result.answer):
         return True, ""
     if result.table is None:
         return False, "No query result"
-    expected = [[v.isoformat() if hasattr(v, "isoformat") else v for v in row] for row in gold_rows(case["gold_sql"])]
-    if tables_match(expected, result.table["rows"], case["ordered"]):
-        return True, ""
     return False, f"Expected {expected[:5]}, got {result.table['rows'][:5]}"
 
 
@@ -69,11 +75,13 @@ def run(agent_factory, limit: int | None = None, verbose: bool = True) -> dict:
         try:
             result = agent_factory().answer(case["question"])
             passed, why = score_case(case, result)
-            answer, sql = result.answer, result.sql
+            answer, sql, tools, errors = result.answer, result.sql, result.tools_used, result.errors
         except Exception as e:  # a crash counts as a miss, and the run goes on
-            passed, why, answer, sql = False, f"Error: {e}", "", []
+            passed, why, answer, sql, tools, errors = False, f"Error: {e}", "", [], [], []
+        if not passed and case["kind"] == "data" and not sql:
+            why += f" (tools used: {tools or 'none'}; errors: {errors[-1][:150] if errors else 'none'})"
         seconds = round(time.perf_counter() - started, 2)
-        results.append(CaseResult(case["kind"], case["question"], passed, seconds, answer, sql, why))
+        results.append(CaseResult(case["kind"], case["question"], passed, seconds, answer, sql, why, tools, errors))
         if verbose:
             print(f"{i:>3}. {'PASS' if passed else 'MISS'}  {case['question']}" + (f"\n      {why}" if why else ""))
 

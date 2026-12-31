@@ -70,12 +70,13 @@ DATA = [
     ("Which 3 products have the lowest average rating?",
      "SELECT p.name, ROUND(AVG(r.rating), 2) AS avg_rating FROM reviews r JOIN products p ON p.id = r.product_id "
      "GROUP BY p.name ORDER BY avg_rating, p.name LIMIT 3", True),
+    # For "which one" questions only the name is checked, since the question doesn't ask for the number.
     ("Which product has the highest return rate (returned items divided by items sold)?",
-     "SELECT p.name, ROUND(COUNT(r.id)::numeric / COUNT(*), 3) AS rate FROM order_items oi "
+     "SELECT name FROM (SELECT p.name, COUNT(r.id)::numeric / COUNT(*) AS rate FROM order_items oi "
      "JOIN products p ON p.id = oi.product_id LEFT JOIN returns r ON r.order_item_id = oi.id "
-     "GROUP BY p.name ORDER BY rate DESC LIMIT 1", True),
+     "GROUP BY p.name ORDER BY rate DESC LIMIT 1) t", True),
     ("Which city has the most customers?",
-     "SELECT city, COUNT(*) AS n FROM customers GROUP BY city ORDER BY n DESC, city LIMIT 1", True),
+     "SELECT city FROM (SELECT city, COUNT(*) AS n FROM customers GROUP BY city ORDER BY n DESC, city LIMIT 1) t", True),
     ("What are the 3 most expensive products? Show their prices.",
      "SELECT name, price FROM products ORDER BY price DESC LIMIT 3", True),
 
@@ -89,8 +90,8 @@ DATA = [
      f"SELECT date_trunc('month', o.ordered_at)::date AS month, ROUND(SUM({REV}), 2) {J} "
      f"WHERE {NOT_CANCELLED} AND o.ordered_at >= '2025-01-01' AND o.ordered_at < '2026-01-01' GROUP BY 1 ORDER BY 1", True),
     ("Which day in November 2026 had the most orders?",
-     "SELECT ordered_at::date AS day, COUNT(*) AS n FROM orders "
-     "WHERE ordered_at >= '2026-11-01' AND ordered_at < '2026-12-01' GROUP BY 1 ORDER BY n DESC LIMIT 1", True),
+     "SELECT day FROM (SELECT ordered_at::date AS day, COUNT(*) AS n FROM orders "
+     "WHERE ordered_at >= '2026-11-01' AND ordered_at < '2026-12-01' GROUP BY 1 ORDER BY n DESC LIMIT 1) t", True),
 
     # --- percentages and harder joins
     ("What percentage of orders were placed in the mobile app?",
@@ -129,22 +130,22 @@ TRICK = [
 RETURNS, SHIPPING, WARRANTY = "Returns and refunds policy", "Shipping policy", "Warranty and defective items"
 VIP, ACCOUNTS = "VIP program, discounts and price matching", "Accounts, payments and privacy"
 
-# (question, document that must be quoted, fact that must be in the answer)
+# (question, document that must be quoted, fact that must be in the answer; a tuple lists ways of saying it)
 DOCS = [
-    ("How many days do I have to return a coffee maker?", RETURNS, "30"),
+    ("How many days do I have to return a coffee maker?", RETURNS, ("30", "thirty")),
     ("How long can I return a hoodie for?", RETURNS, "45"),
-    ("Can I return an opened face cream?", RETURNS, "cannot"),
+    ("Can I return an opened face cream?", RETURNS, ("cannot", "can't", "can not", "not returnable", "not be returned")),
     ("How much does return shipping cost if I just changed my mind?", RETURNS, "6.99"),
     ("How fast do I get my refund after sending something back?", RETURNS, "5 business days"),
     ("What is the minimum order for free shipping?", SHIPPING, "75"),
     ("How much is express shipping?", SHIPPING, "14.99"),
-    ("Do you ship to the United States?", SHIPPING, "not"),
+    ("Do you ship to the United States?", SHIPPING, ("not", "don't")),
     ("My parcel is lost after 12 business days. What happens?", SHIPPING, "refund"),
-    ("How long is the warranty on a blender?", WARRANTY, "2-year"),
-    ("Does the warranty cover water damage?", WARRANTY, "not"),
-    ("How much do I need to spend to become a VIP?", VIP, "1,500"),
-    ("Can I use two discount codes on one order?", VIP, "one"),
-    ("Do gift cards expire?", ACCOUNTS, "never"),
+    ("How long is the warranty on a blender?", WARRANTY, ("2-year", "2 year", "two year", "2 years")),
+    ("Does the warranty cover water damage?", WARRANTY, ("not", "doesn't")),
+    ("How much do I need to spend to become a VIP?", VIP, ("1,500", "1500")),
+    ("Can I use two discount codes on one order?", VIP, ("one", "only 1", "single")),
+    ("Do gift cards expire?", ACCOUNTS, ("never", "don't expire", "do not expire", "no expir")),
     ("What are customer support hours on Saturday?", ACCOUNTS, "10"),
 ]
 

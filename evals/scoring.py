@@ -64,3 +64,19 @@ def tables_match(gold_rows: list[list], got_rows: list[list], ordered: bool) -> 
 
 def looks_like_refusal(answer: str, sql: list[str]) -> bool:
     return not sql or any(w in answer.lower() for w in REFUSAL_WORDS)
+
+
+def number_in_text(gold_rows: list[list], answer: str) -> bool:
+    """True when the right answer is one number and the answer text states it (to the same rounding)."""
+    if len(gold_rows) != 1 or len(gold_rows[0]) != 1 or not isinstance(gold_rows[0][0], (int, float)):
+        return False
+    value = float(gold_rows[0][0])
+    decimals = 0 if value == int(value) else len(repr(value).split(".")[1])
+    numbers = [n.replace(",", "") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)]
+    for n in numbers:
+        try:
+            if round(float(n), decimals) == round(value, decimals):
+                return True
+        except ValueError:
+            pass
+    return False
