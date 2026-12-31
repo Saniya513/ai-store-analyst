@@ -59,8 +59,6 @@ class AgentAnswer:
     errors: list[str] = field(default_factory=list)
 
 
-# ---- the run_sql tool ---------------------------------------------------------
-
 class RunSqlParams(BaseModel):
     query: str
 
@@ -85,8 +83,6 @@ RUN_SQL = Tool(
     run=_run_sql,
 )
 
-
-# ---- the loop -----------------------------------------------------------------
 
 class Agent:
     def __init__(self, model: ChatModel, tools: list[Tool] | None = None, max_steps: int = MAX_STEPS):
