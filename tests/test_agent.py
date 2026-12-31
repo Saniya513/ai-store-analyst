@@ -85,3 +85,8 @@ def test_hugging_face_reply_is_converted(monkeypatch):
     assert reply.tool_calls[0].name == "run_sql"
     assert json.loads(reply.tool_calls[0].arguments) == {"query": "SELECT 1"}
     assert reply.model == "some/model"
+
+
+def test_prompt_forbids_guessing_reasons():
+    prompt = Agent(ScriptedModel()).system_prompt()
+    assert "Never guess reasons" in prompt and "returns.reason" in prompt

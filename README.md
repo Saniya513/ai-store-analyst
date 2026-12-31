@@ -105,7 +105,7 @@ The main model is `Qwen/Qwen2.5-72B-Instruct` and the backup is `meta-llama/Llam
 pytest
 ```
 
-There are 148 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
+There are 152 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
 
 They cover:
 - **Safety:** every SQL guard, the read-only user really can't write, slow queries stop at 5 seconds, users can't see each other's chats, and only admins see the log.

@@ -56,3 +56,34 @@ def test_home_page_and_schema(client, demo):
     help = client.get("/api/schema", headers=demo).json()
     assert "order_items" in [t["table"] for t in help["tables"]]
     assert any("return" in q.lower() for g in help["suggestions"] for q in g["questions"])
+
+
+def test_new_chat_can_be_created_before_asking(client, demo):
+    convo = client.post("/api/conversations", json={"title": "My question"}, headers=demo)
+    assert convo.status_code == 201
+    listed = client.get("/api/conversations", headers=demo).json()
+    assert listed[0]["id"] == convo.json()["id"] and listed[0]["title"] == "My question"
+
+
+def test_question_is_saved_while_the_answer_is_loading(client, demo):
+    convo_id = client.post("/api/conversations", json={"title": "Slow one"}, headers=demo).json()["id"]
+    seen_during_answer = {}
+
+    class Peeking:
+        def answer(self, question, history=None):
+            msgs = client.get(f"/api/conversations/{convo_id}", headers=demo).json()["messages"]
+            seen_during_answer["messages"] = [(m["role"], m["content"]) for m in msgs]
+            return Agent(ScriptedModel(say("Done."))).answer(question, history)
+
+    app.dependency_overrides[get_agent] = lambda: Peeking()
+    client.post("/api/ask", json={"question": "Slow question", "conversation_id": convo_id}, headers=demo)
+    assert seen_during_answer["messages"] == [("user", "Slow question")]
+
+
+def test_failed_answer_keeps_the_question_and_an_apology(client, demo):
+    from tests.fakes import BrokenModel
+    app.dependency_overrides[get_agent] = lambda: Agent(BrokenModel())
+    convo_id = client.post("/api/conversations", json={"title": "x"}, headers=demo).json()["id"]
+    assert client.post("/api/ask", json={"question": "Q", "conversation_id": convo_id}, headers=demo).status_code == 503
+    msgs = client.get(f"/api/conversations/{convo_id}", headers=demo).json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]

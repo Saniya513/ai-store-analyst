@@ -37,9 +37,22 @@ function renderTable(table) {
   return el("div", { className: "table-wrap" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]);
 }
 
+let viewToken = 0; // changes every time a different chat is shown
+const pending = new Set(); // chats that are waiting for an answer
+
 function addUser(text) {
   $("welcome")?.remove();
   $("messages").append(el("div", { className: "msg user" }, [el("p", { textContent: text })]));
+}
+
+function addThinking() {
+  $("messages").append(el("div", { className: "msg thinking" }, [
+    el("div", { className: "bot" }, [el("p", { className: "meta", textContent: "Thinking… (a local model can take a few minutes)" })]),
+  ]));
+}
+
+function addError(text) {
+  $("messages").append(el("div", { className: "msg" }, [el("div", { className: "bot" }, [el("p", { className: "error", textContent: text })])]));
 }
 
 function addAnswer(m) {
@@ -72,19 +85,38 @@ function addAnswer(m) {
 }
 
 async function ask(question) {
-  addUser(question);
-  const waiting = el("div", { className: "msg" }, [el("div", { className: "bot" }, [el("p", { className: "meta", textContent: "Thinking…" })])]);
-  $("messages").append(waiting);
+  if (conversationId !== null && pending.has(conversationId)) {
+    addError("Please wait for the answer above before asking another question in this chat, or start a new chat.");
+    return;
+  }
+  let id = conversationId;
+  const token = viewToken;
   try {
-    const data = await api("/api/ask", { method: "POST", body: JSON.stringify({ question, conversation_id: conversationId }) });
-    waiting.remove();
-    const isNew = conversationId === null;
-    conversationId = data.conversation_id;
-    addAnswer(data);
-    if (isNew) loadChats();
+    if (id === null) {
+      // Create the chat first, so it shows in Past chats straight away.
+      const convo = await api("/api/conversations", { method: "POST", body: JSON.stringify({ title: question.slice(0, 200) }) });
+      id = convo.id;
+      if (viewToken === token) conversationId = id;
+    }
   } catch (err) {
-    waiting.remove();
-    $("messages").append(el("div", { className: "msg" }, [el("div", { className: "bot" }, [el("p", { className: "error", textContent: err.message })])]));
+    addError(err.message);
+    return;
+  }
+
+  const showing = () => conversationId === id;
+  if (showing()) { addUser(question); addThinking(); }
+  pending.add(id);
+  loadChats();
+  try {
+    const data = await api("/api/ask", { method: "POST", body: JSON.stringify({ question, conversation_id: id }) });
+    pending.delete(id);
+    loadChats();
+    // Only draw the answer if its chat is still on screen. Otherwise it is saved and shows when the chat is opened.
+    if (showing()) { document.querySelector(".thinking")?.remove(); addAnswer(data); }
+  } catch (err) {
+    pending.delete(id);
+    loadChats();
+    if (showing()) { document.querySelector(".thinking")?.remove(); addError(err.message); }
   }
 }
 
@@ -92,7 +124,8 @@ async function loadChats() {
   try {
     const chats = await api("/api/conversations");
     $("chats").replaceChildren(...chats.map((c) => {
-      const b = el("button", { type: "button", textContent: c.title, title: c.title });
+      const label = pending.has(c.id) ? `⏳ ${c.title}` : c.title;
+      const b = el("button", { type: "button", textContent: label, title: c.title });
       if (c.id === conversationId) b.setAttribute("aria-current", "true");
       b.onclick = () => openChat(c.id);
       return el("li", {}, [b]);
@@ -101,14 +134,18 @@ async function loadChats() {
 }
 
 async function openChat(id) {
+  const token = ++viewToken;
+  conversationId = id;
   const convo = await api(`/api/conversations/${id}`);
-  conversationId = convo.id;
+  if (token !== viewToken) return; // another chat was opened meanwhile
   $("messages").replaceChildren();
   for (const m of convo.messages) m.role === "user" ? addUser(m.content) : addAnswer(m);
+  if (pending.has(id)) addThinking();
   loadChats();
 }
 
 function newChat() {
+  viewToken++;
   conversationId = null;
   const welcome = el("div", { id: "welcome" }, [
     el("h2", { textContent: "Ask about Sample Store's data" }),

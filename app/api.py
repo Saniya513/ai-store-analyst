@@ -82,9 +82,25 @@ def _own_conversation(db, conversation_id: int, user: User) -> Conversation:
     return convo
 
 
+class NewConversation(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/conversations", status_code=201, tags=["conversations"])
+def create_conversation(body: NewConversation, user: User = Depends(current_user)) -> dict:
+    """Start an empty chat, so it shows in the list before the first answer arrives."""
+    with session() as db:
+        convo = Conversation(user_id=user.id, title=body.title)
+        db.add(convo)
+        db.commit()
+        return {"id": convo.id, "title": convo.title, "created_at": convo.created_at}
+
+
 @router.post("/ask", response_model=AskResponse, tags=["ask"])
 def ask(body: AskRequest, user: User = Depends(current_user), agent: Agent = Depends(get_agent)) -> AskResponse:
     question_limiter.hit(f"user:{user.id}")
+
+    # Save the question straight away, so it shows if the chat is opened while the answer loads.
     with session() as db:
         if body.conversation_id:
             convo = _own_conversation(db, body.conversation_id, user)
@@ -93,24 +109,32 @@ def ask(body: AskRequest, user: User = Depends(current_user), agent: Agent = Dep
             db.add(convo)
             db.flush()
         history = [{"role": m.role, "content": m.content} for m in convo.messages]
-
-        started = time.perf_counter()
-        try:
-            result = agent.answer(body.question, history)
-        except Exception as e:
-            log.exception("The AI model could not answer")
-            raise HTTPException(503, f"The AI model couldn't be reached: {model_error_hint(e)}") from e
-        ms = int((time.perf_counter() - started) * 1000)
-
         db.add(Message(conversation_id=convo.id, role="user", content=body.question))
+        db.commit()
+        convo_id = convo.id
+
+    # The model can take a while (minutes with a local model), so no database session is held here.
+    started = time.perf_counter()
+    try:
+        result = agent.answer(body.question, history)
+    except Exception as e:
+        log.exception("The AI model could not answer")
+        with session() as db:
+            db.add(Message(conversation_id=convo_id, role="assistant", question=body.question,
+                           content="Sorry, the AI model couldn't answer this one.", tool_errors=[str(e)[:500]]))
+            db.commit()
+        raise HTTPException(503, f"The AI model couldn't be reached: {model_error_hint(e)}") from e
+    ms = int((time.perf_counter() - started) * 1000)
+
+    with session() as db:
         db.add(Message(
-            conversation_id=convo.id, role="assistant", content=result.answer, question=body.question,
+            conversation_id=convo_id, role="assistant", content=result.answer, question=body.question,
             sql=result.sql, result_table=result.table, chart=result.chart, sources=result.sources,
             tools_used=result.tools_used, tool_errors=result.errors, model=result.model, duration_ms=ms,
         ))
         db.commit()
-        return AskResponse(conversation_id=convo.id, answer=result.answer, sql=result.sql, table=result.table,
-                           chart=result.chart, sources=result.sources, model=result.model, duration_ms=ms)
+    return AskResponse(conversation_id=convo_id, answer=result.answer, sql=result.sql, table=result.table,
+                       chart=result.chart, sources=result.sources, model=result.model, duration_ms=ms)
 
 
 @router.get("/conversations", tags=["conversations"])
