@@ -80,3 +80,10 @@ def test_wrong_answers_are_caught():
         return Agent(ScriptedModel(sql_call("SELECT 1 AS wrong FROM products LIMIT 1"), say("42")))
     report = run(factory, limit=5, verbose=False)
     assert report["passed"] == 0
+
+
+def test_report_file_names_are_safe_on_windows(tmp_path, monkeypatch):
+    import evals.run as runner
+    monkeypatch.setattr(runner, "REPORTS", tmp_path)
+    path = runner.write_report({"passed": 0, "total": 0}, "qwen2.5:7b")
+    assert ":" not in path.name and path.name.endswith("qwen2.5_7b.json")

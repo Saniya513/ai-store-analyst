@@ -7,6 +7,7 @@ Writes a report to evals/reports/.
 """
 import argparse
 import json
+import re
 import time
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -94,7 +95,8 @@ def run(agent_factory, limit: int | None = None, verbose: bool = True) -> dict:
 def write_report(report: dict, model_name: str) -> Path:
     REPORTS.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    path = REPORTS / f"{stamp}-{model_name.replace('/', '_')}.json"
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", model_name)  # e.g. "qwen2.5:7b" -> "qwen2.5_7b" (Windows-safe)
+    path = REPORTS / f"{stamp}-{safe_name}.json"
     path.write_text(json.dumps({"model": model_name, **report}, indent=2, default=str))
     return path
 
