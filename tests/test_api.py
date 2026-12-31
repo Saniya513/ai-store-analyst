@@ -87,3 +87,9 @@ def test_failed_answer_keeps_the_question_and_an_apology(client, demo):
     assert client.post("/api/ask", json={"question": "Q", "conversation_id": convo_id}, headers=demo).status_code == 503
     msgs = client.get(f"/api/conversations/{convo_id}", headers=demo).json()["messages"]
     assert [m["role"] for m in msgs] == ["user", "assistant"]
+
+
+def test_pages_have_a_tab_icon(client):
+    assert client.get("/static/favicon.svg").status_code == 200
+    for page in ("/", "/admin"):
+        assert 'href="/static/favicon.svg"' in client.get(page).text
