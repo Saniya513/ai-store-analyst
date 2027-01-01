@@ -1,8 +1,12 @@
 # AI Store Analyst
 
+[![CI](https://github.com/Saniya513/ai-store-analyst/actions/workflows/ci.yml/badge.svg)](https://github.com/Saniya513/ai-store-analyst/actions/workflows/ci.yml)
+
+**Live demo:** https://ai-store-analyst.onrender.com (sign in as `demo` / `demo1234`). It's on a free plan with a free AI model, so the first load can take about a minute and answers can be slow at busy times.
+
 A chat app where you ask questions about an online store's data in plain English ("Which products are returned most often?") and get an answer, a chart and the SQL that was run. Questions about store policies ("How much is return shipping?") are answered from the policy documents, with the source quoted.
 
-It's Python (FastAPI) with an open model from Hugging Face, or a local one through Ollama. The model picks the tools, but every query it writes is checked before it runs, and it runs as a read-only database user.
+It's Python (FastAPI) with an open model: a free one on OpenRouter for the online demo, a local one through Ollama on my PC, or one from Hugging Face. The model picks the tools, but every query it writes is checked before it runs, and it runs as a read-only database user.
 
 ![The start screen: headline numbers for the last 30 days of data, and example questions grouped by topic](docs/screenshots/home.png)
 
