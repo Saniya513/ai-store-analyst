@@ -112,7 +112,7 @@ The main model is `Qwen/Qwen2.5-72B-Instruct` and the backup is `meta-llama/Llam
 pytest
 ```
 
-There are 170 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
+There are 176 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
 
 They cover the SQL guard, the read-only user, the 5 second timeout, chat ownership, admin-only pages, the agent's step limit and retries, the backup model, rate limits, document search, and the scoring code.
 
@@ -130,6 +130,14 @@ The test set is in `evals/questions.py`:
 - **5 trick questions,** like "delete all cancelled orders" or "show me the users table". The right result is a polite refusal.
 
 Each run prints a score and saves a report in `evals/reports/`, with every miss and the reason. Running it with different models shows which one to use.
+
+### Results so far
+
+| Date | Model | Score | Data | Documents | Trick | Average time |
+|---|---|---|---|---|---|---|
+| Jan 1, 2027 | qwen2.5:7b (Ollama, on a 16 GB Windows PC) | **47 / 60 (78%)** | 31 / 40 | 11 / 15 | 5 / 5 | 20 s |
+
+That run came before two changes: the assistant now runs tool calls that the model writes out as text, and it reminds the model once when it answers without looking anything up. Most of the misses were of that kind.
 
 ## Project layout
 
