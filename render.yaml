@@ -29,6 +29,8 @@ services:
       - key: HF_TOKEN              # your OpenRouter API key (sk-or-...)
         sync: false
       - key: HF_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b:free
+      - key: MODEL_FALLBACKS       # OpenRouter tries these in the same request when the main model is busy
         value: google/gemma-4-26b-a4b-it:free
       - key: HF_BACKUP_MODEL       # OpenRouter's free router, which only picks free models that can call tools
         value: openrouter/free

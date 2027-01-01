@@ -63,3 +63,37 @@ def test_seed_if_empty_keeps_existing_data(monkeypatch, capsys):
     monkeypatch.setattr(seed, "load_store_data", lambda url: (_ for _ in ()).throw(AssertionError("reloaded")))
     seed.main()
     assert "already loaded" in capsys.readouterr().out
+
+
+def test_openrouter_fallback_list_goes_in_the_request_body():
+    m = HuggingFaceModel("a:free", token="k", base_url="https://openrouter.ai/api/v1", fallbacks=["b:free", "a:free"])
+    assert m.extra == {"models": ["a:free", "b:free"]}
+
+
+def test_a_429_from_the_main_model_switches_to_the_backup_for_a_while():
+    import httpx
+    from huggingface_hub.errors import HfHubHTTPError
+
+    from app.agent.models import ChatReply, ModelWithBackup
+
+    class Busy:
+        calls = 0
+
+        def chat(self, messages, tools):
+            Busy.calls += 1
+            response = httpx.Response(429, request=httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions"))
+            raise HfHubHTTPError("429 temporarily rate-limited upstream", response=response)
+
+    class Backup:
+        def chat(self, messages, tools):
+            return ChatReply(content="from backup")
+
+    now = [0.0]
+    model = ModelWithBackup(Busy(), Backup(), cooldown_seconds=120, clock=lambda: now[0])
+    assert model.chat([], []).content == "from backup"
+    now[0] = 60
+    assert model.chat([], []).content == "from backup"
+    assert Busy.calls == 1  # the busy model isn't asked again during the cooldown
+    now[0] = 200
+    model.chat([], [])
+    assert Busy.calls == 2  # tried again afterwards

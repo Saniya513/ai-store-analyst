@@ -4,6 +4,7 @@ The agent only depends on the small ChatModel interface below, so tests can use 
 pretend model and the real one can be swapped without touching the agent.
 """
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -32,9 +33,14 @@ class HuggingFaceModel:
     """An open model served through Hugging Face Inference Providers, or by a local server (base_url)."""
 
     def __init__(self, model: str, token: str, provider: str = "auto", timeout: float = 60, base_url: str = "",
-                 reasoning_effort: str = ""):
+                 reasoning_effort: str = "", fallbacks: list[str] | None = None):
         self.model = model
-        self.extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else None
+        extra = {}
+        if reasoning_effort:
+            extra["reasoning_effort"] = reasoning_effort
+        if fallbacks:  # OpenRouter's "models" list: it tries the next one itself if a model is busy or down
+            extra["models"] = list(dict.fromkeys([model, *fallbacks]))
+        self.extra = extra or None
         if base_url:  # any OpenAI-compatible server: Ollama, Gemini, Groq...
             # Give the full address, because the client would otherwise add /v1 to bases like .../v1beta/openai.
             url = base_url.rstrip("/")
@@ -64,18 +70,31 @@ class HuggingFaceModel:
 
 
 class ModelWithBackup:
-    """Uses the main model, and the backup one if the main one fails (down, busy, or out of credit)."""
+    """Uses the main model, and the backup one if the main one fails (down, busy, or out of credit).
 
-    def __init__(self, main: ChatModel, backup: ChatModel | None):
+    After a failure the backup is used for a while, so each agent step doesn't spend a request on a busy model.
+    """
+
+    def __init__(self, main: ChatModel, backup: ChatModel | None, cooldown_seconds: float = 120,
+                 clock=time.monotonic):
         self.main = main
         self.backup = backup
+        self.cooldown = cooldown_seconds
+        self.clock = clock
+        self.main_failed_at: float | None = None
 
     def chat(self, messages: list[dict], tools: list[dict]) -> ChatReply:
+        if self.backup is not None and self.main_failed_at is not None \
+                and self.clock() - self.main_failed_at < self.cooldown:
+            return self.backup.chat(messages, tools)
         try:
-            return self.main.chat(messages, tools)
+            reply = self.main.chat(messages, tools)
+            self.main_failed_at = None
+            return reply
         except Exception:
             if self.backup is None:
                 raise
+            self.main_failed_at = self.clock()
             return self.backup.chat(messages, tools)
 
 
@@ -83,8 +102,9 @@ def default_model() -> ChatModel:
     from app.config import get_settings
 
     s = get_settings()
+    fallbacks = [m.strip() for m in s.model_fallbacks.split(",") if m.strip()] if s.model_base_url else []
     main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url,
-                            s.model_reasoning_effort)
+                            s.model_reasoning_effort, fallbacks)
     backup = (HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url,
                                s.model_reasoning_effort)
               if s.hf_backup_model else None)

@@ -17,7 +17,7 @@ The app turns on pgvector and creates the read-only `store_reader` user itself o
 1. Sign up at https://openrouter.ai (Google, GitHub or email).
 2. Open **Keys**, click **Create API Key**, and copy it (it starts with `sk-or-`).
 
-The main model is `google/gemma-4-26b-a4b-it:free` (it can call tools). The backup is `openrouter/free`, which picks any free model that supports what the request needs. Free models come and go: if one disappears, pick another `:free` model that supports tools from https://openrouter.ai/collections/free-models and change `HF_MODEL` in Render.
+The main model is `nvidia/nemotron-3-ultra-550b-a55b:free` (built for tool use). Free models are often busy for everyone (429 "temporarily rate-limited upstream"), so `MODEL_FALLBACKS` lists `google/gemma-4-26b-a4b-it:free` for OpenRouter to try in the same request, and if both fail the app switches to the backup, `openrouter/free`, which picks any free model that can call tools. After a failure the app stays on the backup for two minutes so it doesn't waste requests. Free models come and go: if one disappears, pick another `:free` model that supports tools from https://openrouter.ai/collections/free-models and change `HF_MODEL` in Render.
 
 If requests fail with "No endpoints found matching your data policy", open https://openrouter.ai/settings/privacy and allow free endpoints there. Providers of free models may keep or train on prompts, so the demo only ever sends made-up store data.
 
