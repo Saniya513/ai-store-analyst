@@ -93,7 +93,7 @@ The API documentation is at http://localhost:8000/docs.
 
 ### Online demo
 
-It runs for free on Render, with the database on Neon and Google's free Gemini API as the model. Steps: [docs/deploy.md](docs/deploy.md). `MODEL_BASE_URL` works with any OpenAI-compatible server, so the same code runs with Ollama on my PC and Gemini online.
+It runs for free on Render, with the database on Neon and a free model from OpenRouter. Steps: [docs/deploy.md](docs/deploy.md). `MODEL_BASE_URL` works with any OpenAI-compatible server, so the same code runs with Ollama on my PC and OpenRouter online.
 
 ### Getting a Hugging Face token
 

@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     model_timeout: float = 60
     # Some hosted models think before answering (e.g. Gemini). "low" keeps that short; empty sends nothing.
     model_reasoning_effort: str = ""
+    # OpenRouter only: comma-separated models it tries in the same request when the main one is busy.
+    model_fallbacks: str = ""
     # Turns text into vectors for document search. Without a token, a simple
     # offline word-hashing method is used instead (fine for tests, weaker results).
     hf_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
