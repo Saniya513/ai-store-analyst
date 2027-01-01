@@ -31,10 +31,16 @@ class ChatModel(Protocol):
 class HuggingFaceModel:
     """An open model served through Hugging Face Inference Providers, or by a local server (base_url)."""
 
-    def __init__(self, model: str, token: str, provider: str = "auto", timeout: float = 60, base_url: str = ""):
+    def __init__(self, model: str, token: str, provider: str = "auto", timeout: float = 60, base_url: str = "",
+                 reasoning_effort: str = ""):
         self.model = model
-        if base_url:  # a local or self-hosted server, such as Ollama
-            self.client = InferenceClient(base_url=base_url, api_key=token or "none", timeout=timeout)
+        self.extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else None
+        if base_url:  # any OpenAI-compatible server: Ollama, Gemini, Groq...
+            # Give the full address, because the client would otherwise add /v1 to bases like .../v1beta/openai.
+            url = base_url.rstrip("/")
+            if not url.endswith("/chat/completions"):
+                url += "/chat/completions"
+            self.client = InferenceClient(base_url=url, api_key=token or "none", timeout=timeout)
         else:
             self.client = InferenceClient(token=token or None, provider=provider, timeout=timeout)
 
@@ -42,6 +48,7 @@ class HuggingFaceModel:
         response = self.client.chat_completion(
             model=self.model, messages=messages, tools=tools or None,
             tool_choice="auto" if tools else None, max_tokens=1024, temperature=0,
+            extra_body=self.extra,
         )
         msg = response.choices[0].message
         calls = [
@@ -76,7 +83,9 @@ def default_model() -> ChatModel:
     from app.config import get_settings
 
     s = get_settings()
-    main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url)
-    backup = (HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url)
+    main = HuggingFaceModel(s.hf_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url,
+                            s.model_reasoning_effort)
+    backup = (HuggingFaceModel(s.hf_backup_model, s.hf_token, s.hf_provider, s.model_timeout, s.model_base_url,
+                               s.model_reasoning_effort)
               if s.hf_backup_model else None)
     return ModelWithBackup(main, backup)

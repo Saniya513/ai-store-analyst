@@ -4,15 +4,20 @@ Nothing secret is written in the code: passwords and tokens come from the enviro
 """
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/store"
-    readonly_database_url: str = "postgresql+psycopg://store_reader:reader_pw@localhost:5432/store"
+    # Leave empty to use DATABASE_URL with the store_reader user and READONLY_PASSWORD.
+    readonly_database_url: str = ""
     readonly_password: str = "reader_pw"
+    # Hosted demo: load the made-up data only when the database is empty, so restarts are quick.
+    seed_if_empty: bool = False
 
     # Login. Set JWT_SECRET to a long random value; if it is empty a random one is made
     # at start-up, which signs everyone out whenever the app restarts.
@@ -34,11 +39,31 @@ class Settings(BaseSettings):
     model_base_url: str = ""
     # Seconds to wait for one model reply. Raise it for slow local models (e.g. 300 for Ollama).
     model_timeout: float = 60
+    # Some hosted models think before answering (e.g. Gemini). "low" keeps that short; empty sends nothing.
+    model_reasoning_effort: str = ""
     # Turns text into vectors for document search. Without a token, a simple
     # offline word-hashing method is used instead (fine for tests, weaker results).
     hf_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     # With MODEL_BASE_URL (Ollama): the same small model, run locally. Get it with `ollama pull all-minilm`.
     local_embedding_model: str = "all-minilm"
+
+    @model_validator(mode="after")
+    def _database_urls(self):
+        self.database_url = _with_driver(self.database_url)
+        if self.readonly_database_url:
+            self.readonly_database_url = _with_driver(self.readonly_database_url)
+        else:
+            url = make_url(self.database_url).set(username="store_reader", password=self.readonly_password)
+            self.readonly_database_url = url.render_as_string(hide_password=False)
+        return self
+
+
+def _with_driver(url: str) -> str:
+    """Hosts such as Neon give postgresql://... or postgres://...; SQLAlchemy needs to be told to use psycopg."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
 
 
 @lru_cache

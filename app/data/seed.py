@@ -204,21 +204,25 @@ def setup_readonly_role(cur: psycopg.Cursor, url: str, password: str) -> None:
     cur.execute(sql.SQL("ALTER ROLE {} SET statement_timeout = '5s'").format(role))
 
 
+def already_loaded(url: str) -> bool:
+    """True when the store tables and the app's users are already there (a restart of the hosted demo)."""
+    with psycopg.connect(url) as conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('orders') IS NOT NULL AND to_regclass('users') IS NOT NULL")
+        if not cur.fetchone()[0]:
+            return False
+        cur.execute("SELECT EXISTS (SELECT 1 FROM orders)")
+        return cur.fetchone()[0]
+
+
 def main() -> None:
     settings = get_settings()
-    rng = random.Random(SEED)
-    fake = Faker("en_CA")
-    fake.seed_instance(SEED)
-
-    data = build(rng, fake)
-    schema = (Path(__file__).parent / "schema.sql").read_text()
-    with psycopg.connect(plain_url(settings.database_url)) as conn, conn.cursor() as cur:
-        cur.execute(schema)
-        for table in DATA_TABLES:
-            copy_rows(cur, table, data[table])
-            cur.execute(sql.SQL("SELECT setval(pg_get_serial_sequence({}, 'id'), (SELECT max(id) FROM {}))")
-                        .format(sql.Literal(table), sql.Identifier(table)))
-        cur.execute("ANALYZE")
+    url = plain_url(settings.database_url)
+    if settings.seed_if_empty and already_loaded(url):
+        print("Sample Store data is already loaded, so it was kept (SEED_IF_EMPTY=true).")
+        data = None
+    else:
+        data = load_store_data(url)
+    with psycopg.connect(url) as conn, conn.cursor() as cur:
         setup_readonly_role(cur, settings.readonly_database_url, settings.readonly_password)
     # The app's own tables (users, chats, question log, documents) and the two demo users.
     from app.auth import ensure_demo_users
@@ -232,8 +236,26 @@ def main() -> None:
     pieces = reindex(default_embedder())
     print(f"{'doc_chunks':14} {pieces:>8,} pieces from the policy documents")
 
-    for table in DATA_TABLES:
+    for table in DATA_TABLES if data else []:
         print(f"{table:14} {len(data[table]):>8,} rows")
+
+
+def load_store_data(url: str) -> dict:
+    """Make the made-up data and replace the six store tables with it."""
+    rng = random.Random(SEED)
+    fake = Faker("en_CA")
+    fake.seed_instance(SEED)
+
+    data = build(rng, fake)
+    schema = (Path(__file__).parent / "schema.sql").read_text()
+    with psycopg.connect(url) as conn, conn.cursor() as cur:
+        cur.execute(schema)
+        for table in DATA_TABLES:
+            copy_rows(cur, table, data[table])
+            cur.execute(sql.SQL("SELECT setval(pg_get_serial_sequence({}, 'id'), (SELECT max(id) FROM {}))")
+                        .format(sql.Literal(table), sql.Identifier(table)))
+        cur.execute("ANALYZE")
+    return data
 
 
 if __name__ == "__main__":
