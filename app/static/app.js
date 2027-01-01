@@ -81,7 +81,7 @@ function addAnswer(m) {
     ]));
   }
   if (m.table && m.table.rows.length) {
-    box.append(el("details", { className: "extra" }, [el("summary", { textContent: `Show data (${m.table.rows.length} rows)` }), renderTable(m.table)]));
+    box.append(el("details", { className: "extra" }, [el("summary", { textContent: `Show data (${m.table.rows.length} ${m.table.rows.length === 1 ? "row" : "rows"})` }), renderTable(m.table)]));
   }
   if (m.model) box.append(el("p", { className: "meta", textContent: `Answered by ${m.model}${m.duration_ms ? ` in ${(m.duration_ms / 1000).toFixed(1)} s` : ""}` }));
   $("messages").append(el("div", { className: "msg" }, [box]));

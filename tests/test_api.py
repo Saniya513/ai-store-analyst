@@ -105,3 +105,9 @@ def test_overview_gives_headline_numbers_for_the_last_30_days(client, demo):
 
 def test_overview_needs_sign_in(client):
     assert client.get("/api/overview").status_code == 401
+
+
+def test_hidden_links_stay_hidden():
+    from pathlib import Path
+    css = Path("app/static/style.css").read_text()
+    assert "[hidden] { display: none !important; }" in css

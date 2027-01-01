@@ -12,6 +12,7 @@
     .page h1 { margin: 0 0 4px; font-size: 24px; }
     .log { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--brand); border-radius: 10px; margin-top: 16px; padding: 4px 8px; }
     table { width: 100%; font-size: 13px; } td { white-space: normal; vertical-align: top; }
+    #status { margin-top: 16px; } #status p { margin: 0 0 6px; } #status p:last-child { margin: 0; } #status a { color: var(--brand); font-weight: 600; }
     td pre { white-space: pre-wrap; margin: 0; font-size: 12px; font-family: "IBM Plex Mono", monospace; }
   </style>
 </head>
@@ -27,8 +28,11 @@
   <div class="page">
   <h1>Question log</h1>
   <p class="note">Every question asked, newest first: who asked, the SQL it ran, the time it took and which model answered.</p>
-  <p id="status" class="error"></p>
-  <div class="table-wrap log" style="max-height:none">
+  <div id="status" class="notice" hidden>
+    <p id="status-text"></p>
+    <p><a href="/">Back to Ask</a></p>
+  </div>
+  <div id="log" class="table-wrap log" style="max-height:none">
     <table>
       <thead><tr><th>When</th><th>User</th><th>Question</th><th>SQL</th><th>Errors</th><th>Model</th><th>Time</th></tr></thead>
       <tbody id="rows"></tbody>
@@ -40,7 +44,9 @@
     const cell = (text) => { const td = document.createElement("td"); td.textContent = text ?? ""; return td; };
     fetch("/api/admin/question-log", { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
       .then(async (res) => {
-        if (!res.ok) throw new Error(res.status === 403 ? "Admins only." : "Please sign in on the chat page first.");
+        if (!res.ok) throw new Error(res.status === 403
+          ? "Only the admin account can see the question log, because it shows everyone's questions. You're signed in as a regular user."
+          : "Please sign in on the Ask page first.");
         return res.json();
       })
       .then((rows) => {
@@ -55,7 +61,11 @@
           return tr;
         }));
       })
-      .catch((e) => { document.getElementById("status").textContent = e.message; });
+      .catch((e) => {
+        document.getElementById("log").hidden = true;
+        document.getElementById("status-text").textContent = e.message;
+        document.getElementById("status").hidden = false;
+      });
   }
   </script>
 </body>
