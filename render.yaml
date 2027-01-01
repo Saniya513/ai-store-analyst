@@ -1,4 +1,4 @@
-# Free hosted demo on Render. The database is on Neon (free, doesn't expire); see docs/deploy.md.
+# Free hosted demo on Render. The database is on Neon (free, doesn't expire), the model on OpenRouter; see docs/deploy.md.
 # On render.com: New > Blueprint > pick this repo. Render asks for the values marked sync: false.
 services:
   - type: web
@@ -22,19 +22,17 @@ services:
       - key: ADMIN_PASSWORD        # made by Render; see it under Environment. Only you use the admin login.
         generateValue: true
       - key: QUESTIONS_PER_MINUTE
-        value: "5"
-      # The model: Google's free Gemini API through its OpenAI-compatible address.
+        value: "2"
+      # The model: free models on OpenRouter through its OpenAI-compatible address.
       - key: MODEL_BASE_URL
-        value: https://generativelanguage.googleapis.com/v1beta/openai/
-      - key: HF_TOKEN              # your Gemini API key from aistudio.google.com
+        value: https://openrouter.ai/api/v1
+      - key: HF_TOKEN              # your OpenRouter API key (sk-or-...)
         sync: false
       - key: HF_MODEL
-        value: gemini-3.8-flash
-      - key: HF_BACKUP_MODEL
-        value: gemini-3.5-flash-lite
-      - key: MODEL_REASONING_EFFORT
-        value: low
+        value: google/gemma-4-26b-a4b-it:free
+      - key: HF_BACKUP_MODEL       # OpenRouter's free router, which only picks free models that can call tools
+        value: openrouter/free
       - key: MODEL_TIMEOUT
-        value: "60"
-      - key: LOCAL_EMBEDDING_MODEL
-        value: gemini-embedding-001
+        value: "90"
+      - key: LOCAL_EMBEDDING_MODEL # none online: document search uses word matching
+        value: none
