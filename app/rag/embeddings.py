@@ -43,16 +43,19 @@ class HuggingFaceEmbedder:
 
 
 class LocalEmbedder:
-    """An embedding model on a local OpenAI-compatible server, such as Ollama's all-minilm."""
+    """An embedding model on an OpenAI-compatible server, such as Ollama's all-minilm or Gemini's."""
 
-    def __init__(self, model: str, base_url: str, timeout: float = 60):
+    def __init__(self, model: str, base_url: str, timeout: float = 60, token: str = ""):
         self.model = model
-        self.url = base_url.rstrip("/") + "/embeddings"
+        self.url = base_url.rstrip("/").removesuffix("/chat/completions") + "/embeddings"
         self.timeout = timeout
+        self.headers = {"Authorization": f"Bearer {token}"} if token else {}
         self.name = f"local:{model}"
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        res = httpx.post(self.url, json={"model": self.model, "input": texts}, timeout=self.timeout)
+        # "dimensions" asks models that can shorten their vectors (like Gemini's) for 384 numbers.
+        body = {"model": self.model, "input": texts, "dimensions": DIMENSIONS}
+        res = httpx.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
         res.raise_for_status()
         vectors = [item["embedding"] for item in sorted(res.json()["data"], key=lambda d: d["index"])]
         if vectors and len(vectors[0]) != DIMENSIONS:
@@ -93,7 +96,7 @@ def default_embedder() -> Embedder:
 
     s = get_settings()
     if s.model_base_url:
-        local = LocalEmbedder(s.local_embedding_model, s.model_base_url)
+        local = LocalEmbedder(s.local_embedding_model, s.model_base_url, token=s.hf_token)
         try:
             local.embed(["test"])
             return local
