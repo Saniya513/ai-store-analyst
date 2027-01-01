@@ -1,0 +1,40 @@
+# Free hosted demo on Render. The database is on Neon (free, doesn't expire); see docs/deploy.md.
+# On render.com: New > Blueprint > pick this repo. Render asks for the values marked sync: false.
+services:
+  - type: web
+    name: ai-store-analyst
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL          # Neon connection string (postgresql://...?sslmode=require)
+        sync: false
+      - key: READONLY_PASSWORD     # password for the read-only store_reader user; made by Render
+        generateValue: true
+      - key: SEED_IF_EMPTY         # load the made-up data once, not on every restart
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_PASSWORD
+        value: demo1234
+      - key: ADMIN_PASSWORD        # made by Render; see it under Environment. Only you use the admin login.
+        generateValue: true
+      - key: QUESTIONS_PER_MINUTE
+        value: "5"
+      # The model: Google's free Gemini API through its OpenAI-compatible address.
+      - key: MODEL_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: HF_TOKEN              # your Gemini API key from aistudio.google.com
+        sync: false
+      - key: HF_MODEL
+        value: gemini-3.8-flash
+      - key: HF_BACKUP_MODEL
+        value: gemini-3.5-flash-lite
+      - key: MODEL_REASONING_EFFORT
+        value: low
+      - key: MODEL_TIMEOUT
+        value: "60"
+      - key: LOCAL_EMBEDDING_MODEL
+        value: gemini-embedding-001

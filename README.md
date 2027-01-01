@@ -89,6 +89,10 @@ uvicorn app.main:app --reload
 
 The API documentation is at http://localhost:8000/docs.
 
+### Online demo
+
+It runs for free on Render, with the database on Neon and Google's free Gemini API as the model. Steps: [docs/deploy.md](docs/deploy.md). `MODEL_BASE_URL` works with any OpenAI-compatible server, so the same code runs with Ollama on my PC and Gemini online.
+
 ### Getting a Hugging Face token
 
 1. Make a free account at [huggingface.co](https://huggingface.co).
@@ -106,7 +110,7 @@ The main model is `Qwen/Qwen2.5-72B-Instruct` and the backup is `meta-llama/Llam
 pytest
 ```
 
-There are 161 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
+There are 168 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
 
 They cover the SQL guard, the read-only user, the 5 second timeout, chat ownership, admin-only pages, the agent's step limit and retries, the backup model, rate limits, document search, and the scoring code.
 
@@ -154,7 +158,6 @@ tests/               pytest tests
 ## Planned next
 
 - An MCP server, so AI apps like Claude Desktop can use the same tools and safety checks
-- A hosted demo
 
 ---
 
