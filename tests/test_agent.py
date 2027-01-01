@@ -90,3 +90,42 @@ def test_hugging_face_reply_is_converted(monkeypatch):
 def test_prompt_forbids_guessing_reasons():
     prompt = Agent(ScriptedModel()).system_prompt()
     assert "Never guess reasons" in prompt and "returns.reason" in prompt
+
+
+def test_a_tool_call_written_as_text_is_still_run():
+    text = '<tool_call>\n{"name": "run_sql", "arguments": {"query": "SELECT COUNT(*) FROM customers"}}\n</tool_call>'
+    model = ScriptedModel(say(text), say("There are 3,000 customers."))
+    result = Agent(model).answer("How many customers are there?")
+    assert result.tools_used == ["run_sql"] and result.table["rows"][0][0] > 0
+    assert result.answer == "There are 3,000 customers."
+
+
+def test_json_tool_call_in_a_code_block_is_still_run():
+    text = 'I will run:\n```json\n{"name": "run_sql", "parameters": {"query": "SELECT COUNT(*) FROM products"}}\n```'
+    model = ScriptedModel(say(text), say("Done."))
+    assert Agent(model).answer("How many products?").tools_used == ["run_sql"]
+
+
+def test_sql_written_in_a_code_block_is_run_through_the_guard():
+    model = ScriptedModel(say("```sql\nSELECT COUNT(*) FROM orders\n```"), say("Done."))
+    result = Agent(model).answer("How many orders?")
+    assert result.tools_used == ["run_sql"] and "LIMIT 1000" in result.sql[0]
+
+
+def test_dangerous_sql_written_as_text_is_still_refused():
+    model = ScriptedModel(say("```sql\nDELETE FROM orders\n```"), say("I can't do that."))
+    result = Agent(model).answer("Delete orders")
+    assert result.sql == [] and result.errors
+
+
+def test_an_answer_from_memory_gets_one_reminder_to_use_a_tool():
+    model = ScriptedModel(say("About 3,000."), sql_call("SELECT COUNT(*) FROM customers"), say("There are 3,000."))
+    result = Agent(model).answer("How many customers are there?")
+    assert result.tools_used == ["run_sql"] and result.answer == "There are 3,000."
+    assert "call run_sql" in model.calls[1][-1]["content"]
+
+
+def test_the_reminder_is_sent_only_once():
+    model = ScriptedModel(say("Sorry, I can only read data."))
+    result = Agent(model).answer("Cancel every order")
+    assert len(model.calls) == 2 and result.answer == "Sorry, I can only read data."

@@ -3,13 +3,14 @@
 The model decides what to do. Only the tools, which this code controls, touch data.
 """
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable
 
 from pydantic import BaseModel, ValidationError
 
-from app.agent.models import ChatModel
+from app.agent.models import ChatModel, ChatReply, ToolCall
 from app.agent.prompts import SYSTEM_PROMPT
 from app.tools.sql_guard import GuardError
 from app.tools.sql_tool import SqlResult, run_sql
@@ -59,6 +60,54 @@ class AgentAnswer:
     errors: list[str] = field(default_factory=list)
 
 
+NUDGE = ("You answered without using a tool. If the question is about Sample Store's data, call run_sql. "
+         "If it is about a store policy or rule, call search_documents. Call the tool now; don't write the SQL "
+         "or the call as text. If the question is about neither, or asks to change data, just repeat your answer.")
+
+_FENCE = re.compile(r"```(\w*)\s*\n?(.*?)```", re.S)
+_TOOL_TAG = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S)
+
+
+def _call_from_json(text: str, tool_names: set[str]) -> tuple[str, str] | None:
+    """Reads {"name": ..., "arguments": {...}} (or "parameters"), the way models write a tool call."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    if "function" in data and isinstance(data["function"], dict):
+        data = data["function"]
+    name = data.get("name")
+    args = data.get("arguments", data.get("parameters", {}))
+    if name not in tool_names:
+        return None
+    return name, args if isinstance(args, str) else json.dumps(args)
+
+
+def calls_written_as_text(content: str | None, tool_names: set[str]) -> list[ToolCall]:
+    """Small local models sometimes write a tool call as text instead of making it. This finds such calls:
+    a <tool_call> tag, a JSON object with a tool name, or a ```sql block. Anything found still goes
+    through the same tool code and SQL guard as a normal call."""
+    if not content:
+        return []
+    found: list[tuple[str, str]] = []
+    pieces = _TOOL_TAG.findall(content) + [body for lang, body in _FENCE.findall(content) if lang in ("", "json")]
+    stripped = content.strip()
+    if stripped.startswith("{"):
+        pieces.append(stripped)
+    for piece in pieces:
+        call = _call_from_json(piece.strip(), tool_names)
+        if call and call not in found:
+            found.append(call)
+    if not found and "run_sql" in tool_names:
+        for lang, body in _FENCE.findall(content):
+            if lang.lower() in ("sql", "postgresql", "postgres") or (lang == "" and body.lstrip().upper().startswith(("SELECT", "WITH"))):
+                found.append(("run_sql", json.dumps({"query": body.strip()})))
+                break
+    return [ToolCall(f"text_call_{i}", name, args) for i, (name, args) in enumerate(found)]
+
+
 class RunSqlParams(BaseModel):
     query: str
 
@@ -101,14 +150,24 @@ class Agent:
         messages.append({"role": "user", "content": question})
         schemas = [t.schema() for t in self.tools.values()]
 
-        reply_text, model_name, steps = None, "", 0
+        reply_text, model_name, steps, nudged = None, "", 0, False
         while steps < self.max_steps:
             steps += 1
             reply = self.model.chat(messages, schemas)
             model_name = reply.model or model_name
             if not reply.tool_calls:
-                reply_text = reply.content
-                break
+                written = calls_written_as_text(reply.content, set(self.tools))
+                if written:
+                    reply = ChatReply(content=None, tool_calls=written, model=reply.model)
+                elif not state.tools_used and not nudged and steps < self.max_steps:
+                    # It answered from memory. Remind it once to look things up.
+                    nudged = True
+                    messages.append({"role": "assistant", "content": reply.content or ""})
+                    messages.append({"role": "user", "content": NUDGE})
+                    continue
+                else:
+                    reply_text = reply.content
+                    break
 
             messages.append({"role": "assistant", "content": reply.content or "", "tool_calls": [
                 {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
