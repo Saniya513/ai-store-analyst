@@ -1,13 +1,12 @@
 // The Ask screen. Everything from the server is shown with textContent, never as HTML.
-const EXAMPLES = [
-  "Which product category made the most revenue last month?",
-  "Daily orders in November 2026",
-  "Which products get returned the most, and why?",
-  "Share of orders placed in the mobile app, by month",
-];
+// Preview another colour theme with ?theme=orange (or teal, ink).
+const theme = new URLSearchParams(location.search).get("theme");
+if (["teal", "orange", "ink"].includes(theme)) document.documentElement.dataset.theme = theme;
 
 const $ = (id) => document.getElementById(id);
 let conversationId = null;
+let help = null; // example questions and tables, from /api/schema
+let overview = null; // headline numbers, from /api/overview
 
 function el(tag, props = {}, children = []) {
   const node = Object.assign(document.createElement(tag), props);
@@ -42,13 +41,17 @@ const pending = new Set(); // chats that are waiting for an answer
 
 function addUser(text) {
   $("welcome")?.remove();
-  $("messages").append(el("div", { className: "msg user" }, [el("p", { textContent: text })]));
+  $("messages").append(el("div", { className: "msg user" }, [el("span", { className: "tag", textContent: "You asked" }), el("p", { textContent: text })]));
 }
 
 function addThinking() {
   $("messages").append(el("div", { className: "msg thinking" }, [
     el("div", { className: "bot" }, [el("p", { className: "meta", textContent: "Thinking… (a local model can take a few minutes)" })]),
   ]));
+}
+
+function addNotice(text) {
+  $("messages").append(el("div", { className: "msg" }, [el("p", { className: "notice", textContent: text })]));
 }
 
 function addError(text) {
@@ -62,8 +65,12 @@ function addAnswer(m) {
     box.append(chart);
     const layout = { ...m.chart.layout, margin: { t: 40, r: 10, b: 60, l: 60 },
       paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-      font: { color: getComputedStyle(document.body).color } };
-    requestAnimationFrame(() => Plotly.newPlot(chart, m.chart.data, layout, { responsive: true, displayModeBar: false }));
+      font: { color: getComputedStyle(document.body).color, family: "IBM Plex Sans, sans-serif" },
+      colorway: ["--c1", "--c2", "--c3", "--c4"].map((v) => getComputedStyle(document.body).getPropertyValue(v).trim()) };
+    // Draw the chart in the page's own colours, whatever colour was saved with it.
+    const colour = getComputedStyle(document.body).getPropertyValue("--chart").trim();
+    const data = m.chart.data.map((t) => ({ ...t, line: { ...t.line, color: colour }, marker: { ...t.marker, color: colour } }));
+    requestAnimationFrame(() => Plotly.newPlot(chart, data, layout, { responsive: true, displayModeBar: false }));
   }
   for (const s of m.sources || []) {
     box.append(el("div", { className: "source" }, [
@@ -86,7 +93,7 @@ function addAnswer(m) {
 
 async function ask(question) {
   if (conversationId !== null && pending.has(conversationId)) {
-    addError("Please wait for the answer above before asking another question in this chat, or start a new chat.");
+    addNotice("Please wait for the answer above before asking another question in this chat, or start a new chat.");
     return;
   }
   let id = conversationId;
@@ -158,34 +165,64 @@ async function openChat(id) {
   loadChats();
 }
 
+const money = (n) => "$" + Math.round(n).toLocaleString("en-CA");
+const shortDate = (iso) => new Date(iso + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
+
+function overviewBand() {
+  const o = overview;
+  const kpi = (label, value) => el("div", { className: "kpi" }, [el("div", { className: "label", textContent: label }), el("div", { className: "value", textContent: value })]);
+  const most = o ? Math.max(1, ...o.daily_orders.map((d) => d.orders)) : 1;
+  const bars = (o?.daily_orders || []).map((d) => {
+    const bar = el("span", { title: `${d.day}: ${d.orders} orders` });
+    bar.style.height = `${(100 * d.orders) / most}%`;
+    return bar;
+  });
+  return el("section", { className: "band" }, [
+    el("div", { className: "band-head" }, [
+      el("h1", { textContent: "Sample Store at a glance" }),
+      el("span", { className: "period", textContent: o ? `Last 30 days of data: ${shortDate(o.first_day)} to ${shortDate(o.last_day)}` : "Loading…" }),
+    ]),
+    el("div", { className: "kpis" }, [
+      kpi("Revenue", o ? money(o.revenue) : "…"),
+      kpi("Orders", o ? o.orders.toLocaleString("en-CA") : "…"),
+      kpi("Customers who ordered", o ? o.customers.toLocaleString("en-CA") : "…"),
+      kpi("Items returned", o ? `${o.return_rate}%` : "…"),
+      el("div", { className: "kpi trend" }, [el("div", { className: "label", textContent: "Orders per day" }), el("div", { className: "spark" }, bars)]),
+    ]),
+  ]);
+}
+
+function topicCards() {
+  if (!help) return [];
+  return [
+    el("div", { className: "topics-head" }, [el("h2", { textContent: "Start with a question" }), el("p", { className: "note", textContent: "Click one, or type your own below." })]),
+    el("div", { className: "topics" }, help.suggestions.map((group) => el("section", { className: "topic" }, [
+      el("h3", { textContent: group.topic }),
+      el("ul", {}, group.questions.map((q) => {
+        const b = el("button", { type: "button", textContent: q });
+        b.onclick = () => ask(q);
+        return el("li", {}, [b]);
+      })),
+    ]))),
+    el("details", { className: "db" }, [
+      el("summary", { textContent: "What's in the database?" }),
+      el("dl", {}, help.tables.flatMap((t) => [el("dt", { textContent: t.table }), el("dd", { textContent: t.about })])),
+    ]),
+  ];
+}
+
+function drawWelcome() {
+  const welcome = $("welcome");
+  if (welcome) welcome.replaceChildren(overviewBand(), ...topicCards());
+}
+
 function newChat() {
   viewToken++;
   conversationId = null;
-  const welcome = el("div", { id: "welcome" }, [
-    el("h2", { textContent: "Ask about Sample Store's data" }),
-    el("p", { textContent: "Plain English is fine. You'll get the answer, a chart, and the SQL that was run." }),
-    el("div", { id: "examples" }, EXAMPLES.map((q) => {
-      const b = el("button", { type: "button", textContent: q });
-      b.onclick = () => ask(q);
-      return b;
-    })),
-  ]);
-  $("messages").replaceChildren(welcome);
+  $("messages").replaceChildren(el("div", { id: "welcome" }));
+  drawWelcome();
   loadChats();
-}
-
-function showHelp(help) {
-  $("suggestions").replaceChildren(...help.suggestions.flatMap((group) => [
-    el("h3", { textContent: group.topic }),
-    ...group.questions.map((q) => {
-      const b = el("button", { type: "button", textContent: q });
-      b.onclick = () => ask(q);
-      return b;
-    }),
-  ]));
-  $("tables").replaceChildren(...help.tables.flatMap((t) => [
-    el("dt", { textContent: t.table }), el("dd", { textContent: t.about }),
-  ]));
+  $("question").focus();
 }
 
 function start() {
@@ -197,7 +234,8 @@ function start() {
     ask(q);
   };
   $("new-chat").onclick = newChat;
-  api("/api/schema").then(showHelp).catch(() => {});
+  api("/api/schema").then((h) => { help = h; drawWelcome(); }).catch(() => {});
+  api("/api/overview").then((o) => { overview = o; drawWelcome(); }).catch(() => {});
   newChat();
 }
 

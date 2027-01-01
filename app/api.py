@@ -5,13 +5,14 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.agent.agent import RUN_SQL, Agent
 from app.agent.models import default_model
 from app.agent.prompts import SUGGESTED_QUESTIONS, TABLES_FOR_PEOPLE
 from app.auth import (admin_user, authenticate, create_token, current_user, login_limiter,
                       question_limiter)
+from app.db import readonly_engine
 from app.store import Conversation, Message, User, session
 from app.rag.documents import reindex
 from app.rag.embeddings import default_embedder
@@ -167,6 +168,43 @@ def delete_conversation(conversation_id: int, user: User = Depends(current_user)
 def schema(user: User = Depends(current_user)) -> dict:
     """Example questions and the tables in plain words, for the 'What can I ask?' panel."""
     return {"suggestions": SUGGESTED_QUESTIONS, "tables": TABLES_FOR_PEOPLE}
+
+
+OVERVIEW_SQL = """
+WITH span AS (SELECT max(ordered_at)::date AS last_day FROM orders),
+win AS (SELECT last_day - 29 AS first_day, last_day FROM span),
+o AS (SELECT o.* FROM orders o, win
+      WHERE o.status <> 'Cancelled' AND o.ordered_at >= win.first_day AND o.ordered_at < win.last_day + 1),
+items AS (SELECT oi.*, o.discount_pct, o.customer_id FROM order_items oi JOIN o ON o.id = oi.order_id)
+SELECT (SELECT first_day FROM win) AS first_day, (SELECT last_day FROM win) AS last_day,
+       (SELECT ROUND(SUM(quantity * unit_price * (100 - discount_pct) / 100), 2) FROM items) AS revenue,
+       (SELECT COUNT(*) FROM o) AS orders,
+       (SELECT COUNT(DISTINCT customer_id) FROM o) AS customers,
+       (SELECT ROUND(100.0 * COUNT(r.id) / NULLIF(COUNT(*), 0), 1)
+          FROM items LEFT JOIN returns r ON r.order_item_id = items.id) AS return_rate
+"""
+
+DAILY_SQL = """
+WITH win AS (SELECT max(ordered_at)::date - 29 AS first_day, max(ordered_at)::date AS last_day FROM orders)
+SELECT d::date AS day, COUNT(o.id) AS orders
+FROM win, generate_series(win.first_day, win.last_day, interval '1 day') d
+LEFT JOIN orders o ON o.ordered_at::date = d::date AND o.status <> 'Cancelled'
+GROUP BY d ORDER BY d
+"""
+
+
+@router.get("/overview", tags=["ask"])
+def overview(user: User = Depends(current_user)) -> dict:
+    """Headline numbers for the last 30 days of data, shown on the start screen."""
+    with readonly_engine().connect() as conn:
+        row = conn.execute(text(OVERVIEW_SQL)).mappings().one()
+        daily = conn.execute(text(DAILY_SQL)).all()
+    return {
+        "first_day": row["first_day"].isoformat(), "last_day": row["last_day"].isoformat(),
+        "revenue": float(row["revenue"] or 0), "orders": row["orders"], "customers": row["customers"],
+        "return_rate": float(row["return_rate"] or 0),
+        "daily_orders": [{"day": d.isoformat(), "orders": n} for d, n in daily],
+    }
 
 
 @router.get("/admin/question-log", tags=["admin"])

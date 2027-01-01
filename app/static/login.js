@@ -14,7 +14,8 @@ async function afterLogin() {
   if (!res.ok) return showLogin();
   const me = await res.json();
   document.getElementById("login-screen").hidden = true;
-  document.getElementById("who").textContent = `Signed in as ${me.username}`;
+  document.getElementById("who").textContent = me.username;
+  document.getElementById("avatar").textContent = me.username.slice(0, 1);
   document.getElementById("admin-link").hidden = me.role !== "admin";
   window.startApp();
 }
