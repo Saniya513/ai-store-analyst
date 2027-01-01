@@ -33,6 +33,47 @@ function renderTable(table) {
   return el("div", { className: "table-wrap" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]);
 }
 
+// Models often answer in Markdown. This shows the common parts (paragraphs, lists, **bold**, *italic*,
+// `code`) by building elements with textContent, so text from the model can never become HTML or script.
+function inline(text) {
+  const out = [];
+  const pattern = /\*\*(.+?)\*\*|`([^`]+)`|\*([^*\s][^*]*?)\*/g;
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+    if (m[1]) out.push(el("strong", {}, inline(m[1])));
+    else if (m[2]) out.push(el("code", { textContent: m[2] }));
+    else out.push(el("em", {}, inline(m[3])));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+  return out;
+}
+
+function formatAnswer(text) {
+  const blocks = [];
+  let list = null;
+  // A list squeezed onto one line ("...: - **A**: x - **B**: y") is split back into lines.
+  const lines = (text || "").split("\n").flatMap((line) =>
+    (line.match(/\s-\s+\*\*/g) || []).length >= 2 ? line.split(/\s+(?=-\s+\*\*)/) : [line]);
+  for (const raw of lines) {
+    const line = raw.trim();
+    const item = line.match(/^(?:[-*•]|(\d+)[.)])\s+(.*)$/);
+    const heading = line.match(/^#{1,6}\s+(.*)$/);
+    if (item) {
+      const tag = item[1] ? "ol" : "ul";
+      if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); blocks.push(list); }
+      list.append(el("li", {}, inline(item[2])));
+    } else if (!line) {
+      list = null;
+    } else {
+      list = null;
+      blocks.push(heading ? el("p", {}, [el("strong", {}, inline(heading[1]))]) : el("p", {}, inline(line)));
+    }
+  }
+  return el("div", { className: "answer" }, blocks);
+}
+
 let viewToken = 0; // changes every time a different chat is shown
 const pending = new Set(); // chats that are waiting for an answer
 
@@ -56,7 +97,7 @@ function addError(text) {
 }
 
 function addAnswer(m) {
-  const box = el("div", { className: "bot" }, [el("p", { textContent: m.answer ?? m.content })]);
+  const box = el("div", { className: "bot" }, [formatAnswer(m.answer ?? m.content)]);
   if (m.chart && window.Plotly) {
     const chart = el("div", { className: "chart" });
     box.append(chart);

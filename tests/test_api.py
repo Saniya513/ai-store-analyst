@@ -111,3 +111,13 @@ def test_hidden_links_stay_hidden():
     from pathlib import Path
     css = Path("app/static/style.css").read_text()
     assert "[hidden] { display: none !important; }" in css
+
+
+def test_page_scripts_never_insert_html():
+    # Answers come from a model, so the page builds elements with textContent only.
+    from pathlib import Path
+    for path in Path("app/static").glob("*.*"):
+        if path.suffix in (".js", ".html"):
+            text = path.read_text()
+            for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+                assert risky not in text, f"{risky} in {path.name}"
