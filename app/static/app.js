@@ -1,7 +1,4 @@
 // The Ask screen. Everything from the server is shown with textContent, never as HTML.
-// Preview another colour theme with ?theme=orange (or teal, ink).
-const theme = new URLSearchParams(location.search).get("theme");
-if (["teal", "orange", "ink"].includes(theme)) document.documentElement.dataset.theme = theme;
 
 const $ = (id) => document.getElementById(id);
 let conversationId = null;

@@ -4,6 +4,8 @@ A chat app where you ask questions about an online store's data in plain English
 
 It's Python (FastAPI) with an open model from Hugging Face, or a local one through Ollama. The model picks the tools, but every query it writes is checked before it runs, and it runs as a read-only database user.
 
+![The start screen: headline numbers for the last 30 days of data, and example questions grouped by topic](docs/screenshots/home.png)
+
 ![Asking about orders in November: the answer, a line chart showing the Black Friday spike, and buttons to show the SQL and the data](docs/screenshots/ask-chart.png)
 
 The store ("Sample Store") and all its data are made up by a seed script.
@@ -110,7 +112,7 @@ The main model is `Qwen/Qwen2.5-72B-Instruct` and the backup is `meta-llama/Llam
 pytest
 ```
 
-There are 168 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
+There are 170 tests. They need PostgreSQL, but no token and no internet, because they use a pretend model that gives scripted replies (`tests/fakes.py`). GitHub Actions runs them on every push, and also builds the Docker image.
 
 They cover the SQL guard, the read-only user, the 5 second timeout, chat ownership, admin-only pages, the agent's step limit and retries, the backup model, rate limits, document search, and the scoring code.
 
