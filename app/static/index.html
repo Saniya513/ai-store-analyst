@@ -13,48 +13,45 @@
 <body>
   <div id="login-screen" hidden>
     <form id="login-form">
-      <h1>AI Store Analyst</h1>
-      <p class="note">Sign in with a demo user. All data is made up.</p>
+      <p class="brand"><span class="logo" aria-hidden="true"></span> AI Store Analyst</p>
+      <h1>Sign in</h1>
+      <p class="note">Use a demo user. Sample Store and all its data are made up.</p>
       <label>Username <input id="username" autocomplete="username" required></label>
       <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
       <button type="submit">Sign in</button>
       <p id="login-error" class="error" role="alert"></p>
     </form>
   </div>
-  <aside id="sidebar">
-    <h1>AI Store Analyst</h1>
-    <p class="note">All data belongs to Sample Store, a made-up online store.</p>
-    <button id="new-chat" type="button">+ New chat</button>
-    <p class="note" id="who"></p>
-    <h2>Past chats</h2>
-    <ul id="chats"></ul>
-    <p><a id="admin-link" href="/admin" hidden>Question log (admin)</a></p>
-    <button id="sign-out" type="button" class="link">Sign out</button>
-    <section id="ask-help">
-      <h2>What can I ask?</h2>
-      <p class="note">Click a question to ask it, or type your own.</p>
-      <div id="suggestions"></div>
-      <details id="db-details">
-        <summary>Database details</summary>
-        <dl id="tables"></dl>
-      </details>
-    </section>
-  </aside>
 
-  <main>
-    <section id="messages" aria-live="polite">
-      <div id="welcome">
-        <h2>Ask about Sample Store's data</h2>
-        <p>Plain English is fine. You'll get the answer, a chart, and the SQL that was run.</p>
-        <div id="examples"></div>
-      </div>
-    </section>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true"></span> AI Store Analyst</a>
+    <nav>
+      <a href="/" aria-current="page">Ask</a>
+      <a id="admin-link" href="/admin" hidden>Question log</a>
+    </nav>
+    <span class="store-tag">Sample Store · made-up data</span>
+    <div class="account">
+      <span class="avatar" id="avatar" aria-hidden="true"></span>
+      <span id="who"></span>
+      <button id="sign-out" type="button">Sign out</button>
+    </div>
+  </header>
 
-    <form id="ask-form">
-      <input id="question" name="question" maxlength="500" autocomplete="off"
-             placeholder="e.g. Which product category made the most revenue last month?" required>
-      <button type="submit">Ask</button>
-    </form>
-  </main>
+  <div class="shell">
+    <aside id="sidebar">
+      <button id="new-chat" type="button">+ New question</button>
+      <h2>Your chats</h2>
+      <ul id="chats"></ul>
+    </aside>
+
+    <main>
+      <section id="messages" aria-live="polite"></section>
+      <form id="ask-form">
+        <input id="question" name="question" maxlength="500" autocomplete="off" aria-label="Your question"
+               placeholder="Ask anything about Sample Store's sales, products, customers or policies" required>
+        <button type="submit">Ask</button>
+      </form>
+    </main>
+  </div>
 </body>
 </html>

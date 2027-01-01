@@ -93,3 +93,15 @@ def test_pages_have_a_tab_icon(client):
     assert client.get("/static/favicon.svg").status_code == 200
     for page in ("/", "/admin"):
         assert 'href="/static/favicon.svg"' in client.get(page).text
+
+
+def test_overview_gives_headline_numbers_for_the_last_30_days(client, demo):
+    data = client.get("/api/overview", headers=demo).json()
+    assert data["last_day"] == "2026-12-24" and data["first_day"] == "2026-11-25"
+    assert data["orders"] > 0 and data["revenue"] > 0 and 0 < data["return_rate"] < 100
+    assert len(data["daily_orders"]) == 30
+    assert sum(d["orders"] for d in data["daily_orders"]) == data["orders"]
+
+
+def test_overview_needs_sign_in(client):
+    assert client.get("/api/overview").status_code == 401
